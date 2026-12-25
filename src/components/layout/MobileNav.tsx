@@ -31,7 +31,7 @@ export function MobileNav() {
   return (
     <>
       {/* Top Bar for Mobile & Tablet */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface/90 px-4 py-3.5 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/75 bg-white/60 px-4 py-3.5 backdrop-blur-2xl backdrop-saturate-150 lg:hidden">
         <Link href="/" className="flex items-baseline gap-2">
           <span className="font-display text-xl font-semibold text-ink">
             Becoming Her
@@ -54,7 +54,7 @@ export function MobileNav() {
 
       {/* Tablet/Mobile Slide-down Drawer */}
       {drawerOpen && (
-        <div className="fixed inset-x-0 top-[57px] bottom-0 z-20 overflow-y-auto border-b border-border bg-surface/98 px-4 py-5 shadow-[var(--shadow-elevated)] backdrop-blur-md lg:hidden">
+        <div className="fixed inset-x-0 top-[57px] bottom-0 z-20 overflow-y-auto border-b border-white/75 bg-white/80 px-4 py-5 shadow-[var(--shadow-elevated)] backdrop-blur-2xl lg:hidden">
           <nav aria-label="Mobile Navigation" className="space-y-5">
             {NAV_GROUPS.map((group) => {
               const items = NAVIGATION_ITEMS.filter(

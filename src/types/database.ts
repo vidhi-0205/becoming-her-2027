@@ -21,6 +21,7 @@ export interface ProfileRow {
   full_name: string | null;
   avatar_path: string | null;
   year_theme: string;
+  water_goal_ml: number;
   created_at: string;
   updated_at: string;
 }
@@ -114,6 +115,7 @@ export interface CourseRow {
   target_grade: string | null;
   semester: string;
   semester_id: string | null;
+  archived: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -187,6 +189,7 @@ export interface Goal2027Row {
   quarter: "Q1" | "Q2" | "Q3" | "Q4" | "Full Year";
   progress: number;
   why_it_matters: string | null;
+  target_date: string | null;
   completed: boolean;
   created_at: string;
   updated_at: string;
@@ -196,6 +199,7 @@ export interface JournalEntryRow {
   id: string;
   user_id: string;
   entry_date: string;
+  entry_type: "scripting" | "gratitude";
   prompt: string;
   reflection: string;
   gratitude: string[];
@@ -209,9 +213,36 @@ export interface VisionBoardItemRow {
   user_id: string;
   title: string;
   pillar: Exclude<LifePillarId, "overview">;
+  card_type: "image" | "text";
+  accent_tone: "blush" | "champagne" | "lavender" | "sage";
   caption: string | null;
-  image_path: string;
+  image_path: string | null;
   sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AffirmationRow {
+  id: string;
+  user_id: string;
+  text: string;
+  category: "confidence" | "career" | "wellness" | "abundance" | "peace" | "growth";
+  is_favorite: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IdentityStatementRow {
+  id: string;
+  user_id: string;
+  statement: string;
+  category:
+    | "career"
+    | "mindset"
+    | "wellness"
+    | "academics"
+    | "relationships"
+    | "lifestyle";
   created_at: string;
   updated_at: string;
 }
@@ -225,6 +256,20 @@ export interface SemesterRow {
   target_gpa: number | null;
   actual_gpa: number | null;
   is_current: boolean;
+  attendance_target: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TimetableSlotRow {
+  id: string;
+  user_id: string;
+  course_id: string;
+  day_of_week: number; // 0 = Sun .. 6 = Sat
+  start_time: string;
+  end_time: string;
+  session_type: "lecture" | "lab" | "tutorial" | "seminar";
+  room: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -265,6 +310,18 @@ export interface WaterLogRow {
   amount_ml: number;
   logged_at: string;
   created_at: string;
+}
+
+export interface ExerciseLogRow {
+  id: string;
+  user_id: string;
+  log_date: string;
+  activity: string;
+  duration_minutes: number;
+  intensity: "gentle" | "moderate" | "vigorous";
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface DsaTopicRow {

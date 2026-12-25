@@ -1,13 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   AcademicTaskRow,
+  AttendanceLogRow,
   CalendarEventRow,
+  CourseRow,
   DailyIntentionRow,
   Goal2027Row,
   HabitLogRow,
   HabitRow,
   QueryResult,
   TaskRow,
+  WaterLogRow,
 } from "@/types";
 import { getIntentionByDate } from "./intentions";
 
@@ -23,16 +26,12 @@ export interface UpcomingItem {
 
 export interface DashboardSnapshot {
   intention: DailyIntentionRow | null;
-  tasks: {
-    totalActive: number;
-    dueTodayCount: number;
-    completedTodayCount: number;
-    priorityList: TaskRow[];
-  };
-  habits: {
-    totalActive: number;
-    completedToday: number;
-  };
+  tasks: TaskRow[];
+  habits: HabitRow[];
+  completedHabitIdsToday: string[];
+  todayWaterMl: number;
+  courses: CourseRow[];
+  todayAttendanceLogs: AttendanceLogRow[];
   goals: {
     total: number;
     completed: number;
@@ -56,6 +55,9 @@ export async function getDashboardSnapshot(
     tasksRes,
     habitsRes,
     habitLogsRes,
+    waterRes,
+    coursesRes,
+    attendanceRes,
     goalsRes,
     dsaRes,
     academicRes,
@@ -71,14 +73,31 @@ export async function getDashboardSnapshot(
       .returns<TaskRow[]>(),
     supabase
       .from("habits")
-      .select("id")
+      .select("*")
       .eq("archived", false)
-      .returns<Pick<HabitRow, "id">[]>(),
+      .order("created_at", { ascending: true })
+      .returns<HabitRow[]>(),
     supabase
       .from("habit_logs")
       .select("habit_id")
       .eq("completed_date", todayIso)
       .returns<Pick<HabitLogRow, "habit_id">[]>(),
+    supabase
+      .from("water_logs")
+      .select("amount_ml")
+      .eq("log_date", todayIso)
+      .returns<Pick<WaterLogRow, "amount_ml">[]>(),
+    supabase
+      .from("courses")
+      .select("*")
+      .eq("archived", false)
+      .order("code", { ascending: true })
+      .returns<CourseRow[]>(),
+    supabase
+      .from("attendance_logs")
+      .select("*")
+      .eq("session_date", todayIso)
+      .returns<AttendanceLogRow[]>(),
     supabase
       .from("goals_2027")
       .select("id, progress, completed")
@@ -106,7 +125,9 @@ export async function getDashboardSnapshot(
       .gte("start_at", startOfTodayUtc)
       .order("start_at", { ascending: true })
       .limit(5)
-      .returns<Pick<CalendarEventRow, "id" | "title" | "event_type" | "start_at">[]>(),
+      .returns<
+        Pick<CalendarEventRow, "id" | "title" | "event_type" | "start_at">[]
+      >(),
   ]);
 
   const firstError =
@@ -114,44 +135,22 @@ export async function getDashboardSnapshot(
     tasksRes.error?.message ||
     habitsRes.error?.message ||
     habitLogsRes.error?.message ||
+    waterRes.error?.message ||
+    coursesRes.error?.message ||
+    attendanceRes.error?.message ||
     goalsRes.error?.message ||
     dsaRes.error?.message ||
     academicRes.error?.message ||
     eventsRes.error?.message;
 
   if (firstError) {
-    return {
-      data: null,
-      error: firstError,
-      isEmpty: true,
-    };
+    return { data: null, error: firstError, isEmpty: true };
   }
 
-  const allTasks = tasksRes.data ?? [];
-  const activeTasks = allTasks.filter((t) => t.status !== "completed");
-  const dueTodayTasks = allTasks.filter((t) => t.due_date === todayIso);
-  const completedTodayTasks = dueTodayTasks.filter(
-    (t) => t.status === "completed"
+  const todayWaterMl = (waterRes.data ?? []).reduce(
+    (sum, row) => sum + (row.amount_ml || 0),
+    0
   );
-
-  // Surface high-priority or due-today tasks first
-  const priorityOrder = { high: 0, medium: 1, low: 2 };
-  const priorityList = [...activeTasks]
-    .sort((a, b) => {
-      const aDueToday = a.due_date === todayIso ? 0 : 1;
-      const bDueToday = b.due_date === todayIso ? 0 : 1;
-      if (aDueToday !== bDueToday) return aDueToday - bDueToday;
-      return priorityOrder[a.priority] - priorityOrder[b.priority];
-    })
-    .slice(0, 4);
-
-  const activeHabits = habitsRes.data ?? [];
-  const completedHabitIds = new Set(
-    (habitLogsRes.data ?? []).map((log) => log.habit_id)
-  );
-  const completedTodayHabits = activeHabits.filter((h) =>
-    completedHabitIds.has(h.id)
-  ).length;
 
   const allGoals = goalsRes.data ?? [];
   const completedGoals = allGoals.filter((g) => g.completed).length;
@@ -189,21 +188,17 @@ export async function getDashboardSnapshot(
 
   const upcoming = [...upcomingDeadlines, ...upcomingEvents]
     .sort((a, b) => a.sortKey.localeCompare(b.sortKey))
-    .slice(0, 6);
+    .slice(0, 5);
 
   return {
     data: {
       intention: intentionRes.data,
-      tasks: {
-        totalActive: activeTasks.length,
-        dueTodayCount: dueTodayTasks.length,
-        completedTodayCount: completedTodayTasks.length,
-        priorityList,
-      },
-      habits: {
-        totalActive: activeHabits.length,
-        completedToday: completedTodayHabits,
-      },
+      tasks: tasksRes.data ?? [],
+      habits: habitsRes.data ?? [],
+      completedHabitIdsToday: (habitLogsRes.data ?? []).map((l) => l.habit_id),
+      todayWaterMl,
+      courses: coursesRes.data ?? [],
+      todayAttendanceLogs: attendanceRes.data ?? [],
       goals: {
         total: allGoals.length,
         completed: completedGoals,

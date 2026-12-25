@@ -18,7 +18,7 @@ export function Input({
       {label && (
         <label
           htmlFor={id}
-          className="text-xs font-medium tracking-wide text-ink-muted uppercase"
+          className="text-[11px] font-medium tracking-wider text-ink-muted uppercase"
         >
           {label}
         </label>
@@ -26,7 +26,7 @@ export function Input({
       <input
         id={id}
         className={cn(
-          "h-10 w-full rounded-xl border border-border bg-surface px-3.5 text-sm text-ink placeholder:text-ink-subtle transition-colors duration-200 focus:border-rose focus:outline-none focus:ring-2 focus:ring-blush",
+          "h-10 w-full rounded-2xl border border-white/80 bg-white/65 px-3.5 text-sm text-ink placeholder:text-ink-subtle backdrop-blur-md transition-all duration-200 focus:border-rose/60 focus:bg-white/90 focus:outline-none focus:ring-2 focus:ring-rose/20",
           className
         )}
         {...props}
@@ -53,7 +53,7 @@ export function Textarea({
       {label && (
         <label
           htmlFor={id}
-          className="text-xs font-medium tracking-wide text-ink-muted uppercase"
+          className="text-[11px] font-medium tracking-wider text-ink-muted uppercase"
         >
           {label}
         </label>
@@ -61,7 +61,7 @@ export function Textarea({
       <textarea
         id={id}
         className={cn(
-          "min-h-[88px] w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-subtle transition-colors duration-200 focus:border-rose focus:outline-none focus:ring-2 focus:ring-blush",
+          "min-h-[88px] w-full rounded-2xl border border-white/80 bg-white/65 px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-subtle backdrop-blur-md transition-all duration-200 focus:border-rose/60 focus:bg-white/90 focus:outline-none focus:ring-2 focus:ring-rose/20",
           className
         )}
         {...props}

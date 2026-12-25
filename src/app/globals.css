@@ -1,29 +1,32 @@
 @import "tailwindcss";
 
 :root {
-  /* Core Palette — Becoming Her 2027 */
-  --bg-cream: #faf6f2;
-  --bg-surface: #fffdfb;
-  --bg-champagne: #f2eae2;
-  --bg-blush: #f7e9e6;
-  --bg-lavender-soft: #efeaf4;
+  /* Pink Glass macOS Palette — Becoming Her 2027 */
+  --bg-cream: #fdf4f6;
+  --bg-surface: rgba(255, 255, 255, 0.62);
+  --bg-champagne: rgba(252, 238, 232, 0.68);
+  --bg-blush: rgba(249, 222, 231, 0.72);
+  --bg-lavender-soft: rgba(238, 230, 249, 0.72);
 
-  --text-ink: #3d2e2a;
-  --text-ink-muted: #7a6660;
-  --text-ink-subtle: #a39089;
+  --text-ink: #38252b;
+  --text-ink-muted: #725660;
+  --text-ink-subtle: #9d808b;
 
-  --accent-rose: #c48489;
-  --accent-rose-deep: #ab696e;
-  --accent-lavender: #b8a6c9;
-  --accent-champagne: #d6c3b3;
-  --accent-sage: #8ea68e;
+  --accent-rose: #d97c98;
+  --accent-rose-deep: #be5a7a;
+  --accent-lavender: #b89fd8;
+  --accent-champagne: #e3c8c0;
+  --accent-sage: #7ea88e;
 
-  --border-delicate: #eadfd6;
-  --border-strong: #dbc9bc;
+  --border-delicate: rgba(255, 255, 255, 0.78);
+  --border-strong: rgba(217, 124, 152, 0.28);
 
-  --shadow-soft: 0 8px 30px -12px rgba(61, 46, 42, 0.06);
-  --shadow-card: 0 2px 12px -4px rgba(61, 46, 42, 0.04);
-  --shadow-elevated: 0 16px 40px -16px rgba(61, 46, 42, 0.1);
+  --shadow-soft: 0 18px 45px -18px rgba(190, 90, 122, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-card: 0 10px 30px -14px rgba(154, 82, 108, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-elevated: 0 24px 60px -20px rgba(154, 82, 108, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 @theme inline {
@@ -46,7 +49,7 @@
   --color-border: var(--border-delicate);
   --color-border-strong: var(--border-strong);
 
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-cormorant), ui-serif, Georgia, serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
@@ -60,7 +63,13 @@ html {
 }
 
 body {
-  background-color: var(--bg-cream);
+  background-color: #fdf4f6;
+  background-image:
+    radial-gradient(at 8% 12%, rgba(249, 200, 218, 0.65) 0px, transparent 48%),
+    radial-gradient(at 88% 10%, rgba(226, 208, 248, 0.6) 0px, transparent 45%),
+    radial-gradient(at 82% 85%, rgba(252, 224, 212, 0.62) 0px, transparent 48%),
+    radial-gradient(at 15% 88%, rgba(246, 208, 226, 0.55) 0px, transparent 46%);
+  background-attachment: fixed;
   color: var(--text-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -68,11 +77,20 @@ body {
 }
 
 ::selection {
-  background-color: var(--bg-blush);
+  background-color: rgba(217, 124, 152, 0.25);
   color: var(--text-ink);
 }
 
-/* Editorial scrollbar */
+/* Reusable macOS Pink Glass surface helper */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: var(--shadow-card);
+}
+
+/* Refined scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -83,10 +101,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
+  background: rgba(217, 124, 152, 0.35);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--accent-champagne);
+  background: rgba(190, 90, 122, 0.55);
 }

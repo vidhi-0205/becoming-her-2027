@@ -22,11 +22,11 @@ export function AppShell({ children }: AppShellProps) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row bg-cream text-ink">
+    <div className="flex min-h-screen flex-col lg:flex-row text-ink">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileNav />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-8 lg:px-12 lg:py-10">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-8 lg:px-10 lg:py-8">
           {children}
         </main>
       </div>

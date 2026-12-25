@@ -7,10 +7,10 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const toneClasses: Record<NonNullable<CardProps["tone"]>, string> = {
-  surface: "bg-surface",
-  champagne: "bg-champagne/60",
-  blush: "bg-blush/55",
-  lavender: "bg-lavender-soft/60",
+  surface: "bg-white/60",
+  champagne: "bg-[#fceee8]/65",
+  blush: "bg-[#f9dee7]/68",
+  lavender: "bg-[#eee6f9]/68",
 };
 
 export function Card({
@@ -23,10 +23,10 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border p-6 shadow-[var(--shadow-card)] transition-all duration-200 ease-out",
+        "rounded-3xl border border-white/80 p-6 backdrop-blur-2xl backdrop-saturate-150 shadow-[var(--shadow-card)] transition-all duration-300 ease-out",
         toneClasses[tone],
         hoverable &&
-          "hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--shadow-soft)]",
+          "hover:-translate-y-1 hover:border-white hover:shadow-[var(--shadow-soft)]",
         className
       )}
       {...props}
