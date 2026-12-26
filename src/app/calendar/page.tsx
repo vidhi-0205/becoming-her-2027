@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { DayTimelineView } from "@/components/calendar/DayTimelineView";
 import { FocusTimer } from "@/components/calendar/FocusTimer";
 import { SundayResetSection } from "@/components/calendar/SundayResetSection";
 import {
@@ -21,7 +22,6 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  EmptyState,
   ErrorState,
   Input,
   LoadingState,
@@ -40,11 +40,7 @@ import {
   type UnifiedCalendarItem,
 } from "@/lib/queries/calendar";
 import { createClient } from "@/lib/supabase/client";
-import {
-  formatMonthYear,
-  getMonthGridDates,
-  getWeekDates,
-} from "@/lib/utils/calendar";
+import { formatMonthYear, getWeekDates } from "@/lib/utils/calendar";
 import { cn } from "@/lib/utils/cn";
 import { getTodayIsoDate } from "@/lib/utils/date";
 import { addDaysIso, formatShortDate, formatShortDayLabel, parseIsoDate } from "@/lib/utils/habits";
@@ -58,31 +54,9 @@ import type {
   TaskRow,
 } from "@/types";
 
-type CalendarView = "month" | "week" | "day" | "reset";
+type CalendarView = "day" | "week" | "reset";
 
 const emptySubscribe = () => () => {};
-
-const WEEKDAY_HEADERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-const SOURCE_DOT_COLOR: Record<CalendarSourceKind, string> = {
-  event: "bg-[#b091d8]",
-  task: "bg-[#d97c98]",
-  assignment: "bg-[#c7a189]",
-  exam: "bg-[#c24f72]",
-  interview: "bg-[#b5476e]",
-  goal: "bg-[#7ea88e]",
-  class: "bg-[#e3a884]",
-};
-
-const SOURCE_PILL_STYLE: Record<CalendarSourceKind, string> = {
-  event: "bg-[#eee6f9]/85 text-[#543a74]",
-  task: "bg-[#f9dee7]/85 text-[#6e2f46]",
-  assignment: "bg-[#f3eae4]/85 text-[#5e463a]",
-  exam: "bg-[#f4c7d6]/90 text-[#6e1f3a]",
-  interview: "bg-[#f5cddc]/90 text-[#6a1f3d]",
-  goal: "bg-[#e2f1e8]/85 text-[#2f5d42]",
-  class: "bg-[#fae8dc]/85 text-[#69432d]",
-};
 
 const SOURCE_BADGE_TONE: Record<
   CalendarSourceKind,
@@ -123,7 +97,7 @@ export default function CalendarPage() {
   );
   const todayIso = isClient ? getTodayIsoDate() : "";
 
-  const [view, setView] = useState<CalendarView>("month");
+  const [view, setView] = useState<CalendarView>("day");
   const [cursorOverride, setCursorOverride] = useState<string | null>(null);
   const cursorIso = cursorOverride ?? todayIso;
   const [categoryFilter, setCategoryFilter] = useState<"all" | CalendarSourceKind>("all");
@@ -215,23 +189,12 @@ export default function CalendarPage() {
   }, [authLoading, user, fetchAll, applyData]);
 
   const cursorDate = cursorIso ? parseIsoDate(cursorIso) : null;
-  const monthCells = useMemo(
-    () =>
-      cursorDate
-        ? getMonthGridDates(cursorDate.getFullYear(), cursorDate.getMonth())
-        : [],
-    [cursorDate]
-  );
   const weekDates = useMemo(
     () => (cursorIso ? getWeekDates(cursorIso) : []),
     [cursorIso]
   );
 
-  const visibleDatesForExpand = useMemo(() => {
-    if (view === "month") return monthCells;
-    if (view === "week") return weekDates;
-    return cursorIso ? [cursorIso] : [];
-  }, [view, monthCells, weekDates, cursorIso]);
+  const visibleDatesForExpand = weekDates;
 
   const allItems = useMemo(
     () =>
@@ -274,20 +237,8 @@ export default function CalendarPage() {
   }, [allItems, todayIso]);
 
   const shiftPeriod = (direction: -1 | 1) => {
-    if (!cursorIso || !cursorDate) return;
-    if (view === "month") {
-      const next = new Date(
-        cursorDate.getFullYear(),
-        cursorDate.getMonth() + direction,
-        1
-      );
-      setCursorOverride(
-        `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(
-          2,
-          "0"
-        )}-01`
-      );
-    } else if (view === "week") {
+    if (!cursorIso) return;
+    if (view === "week") {
       setCursorOverride(addDaysIso(cursorIso, direction * 7));
     } else {
       setCursorOverride(addDaysIso(cursorIso, direction));
@@ -648,12 +599,11 @@ export default function CalendarPage() {
         <>
           {/* View Tabs + Period Controls */}
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-            <div className="flex flex-wrap gap-1.5 sm:gap-2">
+            <div className="inline-flex rounded-2xl border border-border/80 bg-surface/60 p-1 gap-1">
               {(
                 [
-                  { id: "month", label: "Month" },
-                  { id: "week", label: "Week" },
                   { id: "day", label: "Day" },
+                  { id: "week", label: "Week" },
                   { id: "reset", label: "Sunday Reset" },
                 ] as const
               ).map((tab) => (
@@ -662,10 +612,10 @@ export default function CalendarPage() {
                   type="button"
                   onClick={() => setView(tab.id)}
                   className={cn(
-                    "rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer",
+                    "rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-all cursor-pointer",
                     view === tab.id
-                      ? "bg-blush/80 text-ink shadow-[var(--shadow-card)]"
-                      : "text-ink-muted hover:bg-champagne/50 hover:text-ink"
+                      ? "bg-blush/90 text-ink shadow-[var(--shadow-card)]"
+                      : "text-ink-muted hover:text-ink"
                   )}
                 >
                   {tab.label}
@@ -674,7 +624,7 @@ export default function CalendarPage() {
             </div>
 
             {view !== "reset" && cursorDate && (
-              <div className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-1.5 sm:gap-2 min-w-0">
+              <div className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-2 min-w-0">
                 <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                   <Button
                     variant="outline"
@@ -685,13 +635,11 @@ export default function CalendarPage() {
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
-                  <span className="min-w-0 sm:min-w-[130px] truncate text-center font-display text-base sm:text-lg font-semibold text-ink">
-                    {view === "month"
-                      ? formatMonthYear(
-                          cursorDate.getFullYear(),
-                          cursorDate.getMonth()
-                        )
-                      : formatShortDate(cursorIso)}
+                  <span className="min-w-0 sm:min-w-[140px] truncate text-center font-display text-base sm:text-lg font-semibold text-ink">
+                    {formatMonthYear(
+                      cursorDate.getFullYear(),
+                      cursorDate.getMonth()
+                    )}
                   </span>
                   <Button
                     variant="outline"
@@ -732,191 +680,45 @@ export default function CalendarPage() {
                 {/* Category Filter Pills */}
                 <div className="flex flex-wrap gap-1.5">
                   {SOURCE_FILTERS.map((f) => (
-                    <Button
+                    <button
                       key={f.value}
-                      size="sm"
-                      variant={categoryFilter === f.value ? "primary" : "outline"}
+                      type="button"
                       onClick={() => setCategoryFilter(f.value)}
+                      className={cn(
+                        "rounded-full border px-3 py-1 text-xs font-medium transition-all cursor-pointer",
+                        categoryFilter === f.value
+                          ? "border-rose/50 bg-blush/90 text-ink shadow-sm"
+                          : "border-border bg-surface/65 text-ink-muted hover:bg-champagne/40 hover:text-ink"
+                      )}
                     >
                       {f.label}
-                    </Button>
+                    </button>
                   ))}
                 </div>
 
-                {/* MONTH VIEW — Airy Color-Coded Apple-Style Glass Grid */}
-                {view === "month" && cursorDate && (
-                  <div className="min-w-0 space-y-4">
-                    <Card tone="surface" className="min-w-0 overflow-hidden p-2 sm:p-5">
-                      <div className="grid grid-cols-7 gap-0.5 sm:gap-1.5 pb-2 text-center text-[10px] font-semibold tracking-[0.08em] sm:tracking-[0.16em] text-ink-subtle uppercase">
-                        {WEEKDAY_HEADERS.map((d) => (
-                          <div key={d} className="min-w-0 truncate">
-                            {d.slice(0, 2)}
-                            <span className="hidden sm:inline">{d.slice(2)}</span>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="grid grid-cols-7 gap-0.5 sm:gap-1.5">
-                        {monthCells.map((cellIso) => {
-                          const cellDate = parseIsoDate(cellIso);
-                          const inMonth =
-                            cellDate.getMonth() === cursorDate.getMonth();
-                          const isToday = cellIso === todayIso;
-                          const isSelected = cellIso === cursorIso;
-                          const cellItems = itemsByDate.get(cellIso) ?? [];
-
-                          return (
-                            <button
-                              key={cellIso}
-                              type="button"
-                              onClick={() => setCursorOverride(cellIso)}
-                              className={cn(
-                                "group flex h-[56px] sm:h-[86px] w-full min-w-0 flex-col items-center sm:items-stretch justify-between overflow-hidden rounded-xl sm:rounded-2xl border p-1 sm:p-2 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md cursor-pointer",
-                                inMonth
-                                  ? "border-white/75 bg-white/45 hover:bg-white/75"
-                                  : "border-transparent bg-transparent opacity-40 hover:opacity-70",
-                                isToday &&
-                                  "border-rose/60 bg-gradient-to-br from-[#ffeef4]/85 to-[#f6ecfc]/75",
-                                isSelected &&
-                                  "ring-2 ring-rose/45 border-white shadow-[var(--shadow-card)]"
-                              )}
-                            >
-                              <div className="flex w-full items-center justify-center sm:justify-between">
-                                <span
-                                  className={cn(
-                                    "inline-flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-full text-[11px] sm:text-xs font-medium",
-                                    isToday
-                                      ? "bg-rose text-white font-semibold shadow-sm"
-                                      : "text-ink"
-                                  )}
-                                >
-                                  {cellDate.getDate()}
-                                </span>
-                                {cellItems.length > 0 && (
-                                  <span className="hidden sm:inline-flex rounded-full bg-white/75 px-1.5 py-0.5 text-[9px] font-semibold text-rose-deep">
-                                    {cellItems.length}
-                                  </span>
-                                )}
-                              </div>
-
-                              {/* Clean Color-Coded Dots (zero overflow even with 10+ events!) */}
-                              {cellItems.length > 0 && (
-                                <div className="w-full min-w-0 space-y-1">
-                                  <p
-                                    className={cn(
-                                      "hidden sm:block truncate rounded-md px-1.5 py-0.5 text-[9.5px] font-medium leading-tight",
-                                      SOURCE_PILL_STYLE[cellItems[0].source]
-                                    )}
-                                  >
-                                    {cellItems[0].title}
-                                  </p>
-                                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-0.5 sm:gap-1 px-0.5">
-                                    {cellItems.slice(0, 4).map((item) => (
-                                      <span
-                                        key={item.id}
-                                        title={item.title}
-                                        className={cn(
-                                          "h-1.5 w-1.5 shrink-0 rounded-full",
-                                          SOURCE_DOT_COLOR[item.source]
-                                        )}
-                                      />
-                                    ))}
-                                    {cellItems.slice(4, 6).map((item) => (
-                                      <span
-                                        key={item.id}
-                                        title={item.title}
-                                        className={cn(
-                                          "hidden sm:inline-block h-1.5 w-1.5 shrink-0 rounded-full",
-                                          SOURCE_DOT_COLOR[item.source]
-                                        )}
-                                      />
-                                    ))}
-                                    {cellItems.length > 6 && (
-                                      <span className="hidden sm:inline text-[8px] font-semibold text-ink-subtle">
-                                        +{cellItems.length - 6}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* Subtle Color Legend */}
-                      <div className="mt-3 sm:mt-4 flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-4 gap-y-1.5 border-t border-white/65 pt-3 text-[10px] sm:text-[11px] text-ink-muted">
-                        {(
-                          [
-                            ["class", "Class"],
-                            ["task", "Task"],
-                            ["event", "Event"],
-                            ["assignment", "Assignment"],
-                            ["exam", "Exam"],
-                            ["interview", "Interview"],
-                            ["goal", "Goal"],
-                          ] as const
-                        ).map(([key, label]) => (
-                          <span key={key} className="inline-flex items-center gap-1.5">
-                            <span
-                              className={cn(
-                                "h-2 w-2 rounded-full",
-                                SOURCE_DOT_COLOR[key]
-                              )}
-                            />
-                            <span>{label}</span>
-                          </span>
-                        ))}
-                      </div>
-                    </Card>
-
-                    {/* Selected Day Drawer Card (no losing your place in the month!) */}
-                    <Card tone="blush" className="min-w-0 overflow-hidden animate-fade-up p-3.5 sm:p-5 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-[10px] font-medium tracking-[0.2em] text-rose-deep uppercase">
-                            Selected Day
-                          </p>
-                          <h3 className="font-display text-xl sm:text-2xl font-semibold text-ink">
-                            {formatShortDate(cursorIso)}
-                          </h3>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setView("day")}
-                          >
-                            Full Day View
-                          </Button>
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setEvDate(cursorIso);
-                              setShowEventForm(true);
-                            }}
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                            <span>Add Event</span>
-                          </Button>
-                        </div>
-                      </div>
-
-                      {(itemsByDate.get(cursorIso) ?? []).length === 0 ? (
-                        <p className="rounded-2xl border border-white/75 bg-white/45 px-4 py-4 text-center text-xs text-ink-muted">
-                          Open, peaceful day — nothing scheduled yet.
-                        </p>
-                      ) : (
-                        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
-                          {(itemsByDate.get(cursorIso) ?? []).map(renderItemRow)}
-                        </div>
-                      )}
-                    </Card>
-                  </div>
+                {/* GOOGLE CALENDAR–STYLE DAY VIEW */}
+                {view === "day" && (
+                  <DayTimelineView
+                    todayIso={todayIso}
+                    selectedIso={cursorIso}
+                    weekDates={weekDates}
+                    itemsByDate={itemsByDate}
+                    busyId={busyId}
+                    onSelectDate={(dIso) => setCursorOverride(dIso)}
+                    onAddEventForDate={(dIso) => {
+                      setEvDate(dIso);
+                      setShowEventForm(true);
+                    }}
+                    onEditEvent={(item) => {
+                      if (item.editableEvent) openEditEvent(item.editableEvent);
+                    }}
+                    onDeleteEvent={handleDeleteEvent}
+                  />
                 )}
 
-                {/* WEEK VIEW */}
+                {/* WEEK AGENDA VIEW — Spacious Day-Wise Cards */}
                 {view === "week" && (
-                  <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid min-w-0 gap-3 lg:grid-cols-2">
                     {weekDates.map((dayIso) => {
                       const dayItems = itemsByDate.get(dayIso) ?? [];
                       const isToday = dayIso === todayIso;
@@ -924,18 +726,38 @@ export default function CalendarPage() {
                         <Card
                           key={dayIso}
                           tone={isToday ? "blush" : "surface"}
-                          className="min-w-0 overflow-hidden p-3.5 sm:p-4 space-y-2.5"
+                          className="min-w-0 overflow-hidden p-4 space-y-3"
                         >
-                          <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-1.5">
-                            <span className="min-w-0 truncate font-display text-base sm:text-lg font-semibold text-ink">
+                          <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCursorOverride(dayIso);
+                                setView("day");
+                              }}
+                              className="min-w-0 truncate text-left font-display text-lg font-semibold text-ink hover:text-rose-deep cursor-pointer"
+                            >
                               {formatShortDayLabel(dayIso)} ·{" "}
                               {formatShortDate(dayIso)}
-                            </span>
-                            {isToday && <Badge tone="rose" className="shrink-0">Today</Badge>}
+                            </button>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {isToday && <Badge tone="rose">Today</Badge>}
+                              <button
+                                type="button"
+                                aria-label={`Add event on ${formatShortDate(dayIso)}`}
+                                onClick={() => {
+                                  setEvDate(dayIso);
+                                  setShowEventForm(true);
+                                }}
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-surface/80 text-ink-muted hover:text-rose-deep cursor-pointer"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </div>
                           {dayItems.length === 0 ? (
-                            <p className="text-xs text-ink-subtle">
-                              Open day
+                            <p className="py-1 text-xs text-ink-subtle">
+                              Open, peaceful day
                             </p>
                           ) : (
                             <div className="min-w-0 space-y-2">
@@ -946,40 +768,6 @@ export default function CalendarPage() {
                       );
                     })}
                   </div>
-                )}
-
-                {/* DAY VIEW */}
-                {view === "day" && (
-                  <Card tone="surface" className="min-w-0 overflow-hidden space-y-4">
-                    <CardHeader className="mb-0">
-                      <CardTitle>{formatShortDate(cursorIso)}</CardTitle>
-                      <CardDescription>
-                        All scheduled items across your Life OS for this date.
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="min-w-0 space-y-2.5">
-                      {(itemsByDate.get(cursorIso) ?? []).length === 0 ? (
-                        <EmptyState
-                          title="Quiet day ahead"
-                          description="Nothing scheduled on this date. Add a custom event or focus block if you like."
-                          action={
-                            <Button
-                              size="sm"
-                              onClick={() => {
-                                setEvDate(cursorIso);
-                                setShowEventForm(true);
-                              }}
-                            >
-                              <Plus className="h-4 w-4" />
-                              <span>Add Event</span>
-                            </Button>
-                          }
-                        />
-                      ) : (
-                        (itemsByDate.get(cursorIso) ?? []).map(renderItemRow)
-                      )}
-                    </CardContent>
-                  </Card>
                 )}
               </div>
 

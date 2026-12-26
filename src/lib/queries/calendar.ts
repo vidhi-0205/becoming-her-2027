@@ -30,6 +30,7 @@ export interface UnifiedCalendarItem {
   title: string;
   dateIso: string; // YYYY-MM-DD (local-safe)
   timeLabel: string | null; // HH:mm
+  endTimeLabel?: string | null; // HH:mm
   badgeLabel: string;
   href: string;
   completed?: boolean;
@@ -207,6 +208,13 @@ export function buildUnifiedItems(
       : `${String(d.getHours()).padStart(2, "0")}:${String(
           d.getMinutes()
         ).padStart(2, "0")}`;
+    let endTimeLabel: string | null = null;
+    if (!ev.all_day && ev.end_at) {
+      const end = new Date(ev.end_at);
+      endTimeLabel = `${String(end.getHours()).padStart(2, "0")}:${String(
+        end.getMinutes()
+      ).padStart(2, "0")}`;
+    }
     items.push({
       id: `event-${ev.id}`,
       rawId: ev.id,
@@ -221,6 +229,7 @@ export function buildUnifiedItems(
       title: ev.title,
       dateIso,
       timeLabel,
+      endTimeLabel,
       badgeLabel: ev.event_type.replace("_", " "),
       href: "/calendar",
       editableEvent: ev,
@@ -328,6 +337,7 @@ export function buildUnifiedItems(
           title: course ? `${course.code} · ${course.name}` : "Class",
           dateIso,
           timeLabel: slot.start_time.slice(0, 5),
+          endTimeLabel: slot.end_time.slice(0, 5),
           badgeLabel: slot.room ? `${slot.session_type} · ${slot.room}` : slot.session_type,
           href: "/college",
         });
