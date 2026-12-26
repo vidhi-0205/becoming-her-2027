@@ -108,3 +108,260 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(190, 90, 122, 0.55);
 }
+
+/* Genuine 3D split-flap page-flip animation (flipclock.js style) */
+@keyframes flip-down-top {
+  0% {
+    transform: rotateX(0deg);
+  }
+  100% {
+    transform: rotateX(-90deg);
+  }
+}
+
+@keyframes flip-down-bottom {
+  0% {
+    transform: rotateX(90deg);
+  }
+  100% {
+    transform: rotateX(0deg);
+  }
+}
+
+.flip-card-perspective {
+  perspective: 900px;
+}
+
+.flip-animate-top {
+  transform-origin: center bottom;
+  backface-visibility: hidden;
+  animation: flip-down-top 0.28s cubic-bezier(0.37, 0.01, 0.94, 0.35) forwards;
+}
+
+.flip-animate-bottom {
+  transform-origin: center top;
+  backface-visibility: hidden;
+  transform: rotateX(90deg);
+  animation: flip-down-bottom 0.32s cubic-bezier(0.15, 0.45, 0.28, 1) 0.26s forwards;
+}
+
+/* ============================================================================
+   English Dark Pink / Velvet Dusty Rose Glass Theme (html.dark)
+   Light theme remains completely untouched when .dark is not present.
+   ============================================================================ */
+html.dark {
+  --bg-cream: #1f1218;
+  --bg-surface: rgba(46, 25, 36, 0.62);
+  --bg-champagne: rgba(58, 32, 42, 0.68);
+  --bg-blush: rgba(86, 39, 58, 0.66);
+  --bg-lavender-soft: rgba(62, 37, 68, 0.66);
+
+  --text-ink: #f7e6ec;
+  --text-ink-muted: #d6b2c0;
+  --text-ink-subtle: #a98192;
+
+  --accent-rose: #d97a98;
+  --accent-rose-deep: #f0a4bc;
+  --accent-lavender: #c2a5df;
+  --accent-champagne: #6e4552;
+  --accent-sage: #8bc0a0;
+
+  --border-delicate: rgba(244, 198, 214, 0.16);
+  --border-strong: rgba(217, 122, 152, 0.34);
+
+  --shadow-soft: 0 20px 50px -18px rgba(8, 2, 6, 0.65),
+    inset 0 1px 0 rgba(255, 210, 226, 0.14);
+  --shadow-card: 0 12px 32px -14px rgba(8, 2, 6, 0.55),
+    inset 0 1px 0 rgba(255, 210, 226, 0.12);
+  --shadow-elevated: 0 26px 64px -20px rgba(8, 2, 6, 0.72),
+    inset 0 1px 0 rgba(255, 210, 226, 0.18);
+}
+
+html.dark body {
+  background-color: #1f1218 !important;
+  background-image:
+    radial-gradient(at 10% 12%, rgba(168, 66, 102, 0.36) 0px, transparent 50%),
+    radial-gradient(at 88% 8%, rgba(118, 56, 122, 0.32) 0px, transparent 48%),
+    radial-gradient(at 80% 85%, rgba(148, 62, 84, 0.3) 0px, transparent 50%),
+    radial-gradient(at 18% 88%, rgba(98, 42, 70, 0.38) 0px, transparent 48%) !important;
+  color: #f7e6ec !important;
+}
+
+html.dark .glass-panel {
+  background: rgba(44, 23, 34, 0.72) !important;
+  border-color: rgba(244, 198, 214, 0.18) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+
+html.dark .glass-tone-surface {
+  background: linear-gradient(135deg, rgba(56, 29, 43, 0.78), rgba(40, 21, 31, 0.72)) !important;
+  border-color: rgba(244, 198, 214, 0.16) !important;
+}
+
+html.dark .glass-tone-champagne {
+  background: linear-gradient(135deg, rgba(72, 38, 48, 0.8), rgba(50, 26, 36, 0.72)) !important;
+  border-color: rgba(244, 198, 214, 0.18) !important;
+}
+
+html.dark .glass-tone-blush {
+  background: linear-gradient(135deg, rgba(108, 44, 68, 0.8), rgba(66, 28, 44, 0.74)) !important;
+  border-color: rgba(244, 198, 214, 0.22) !important;
+}
+
+html.dark .glass-tone-lavender {
+  background: linear-gradient(135deg, rgba(74, 42, 82, 0.8), rgba(48, 27, 56, 0.74)) !important;
+  border-color: rgba(230, 198, 244, 0.2) !important;
+}
+
+html.dark .affirmation-pill {
+  background: linear-gradient(90deg, rgba(104, 44, 66, 0.78), rgba(56, 29, 44, 0.74), rgba(74, 42, 82, 0.78)) !important;
+  border-color: rgba(244, 198, 214, 0.2) !important;
+}
+
+html.dark input,
+html.dark textarea,
+html.dark select {
+  background-color: rgba(34, 18, 27, 0.72) !important;
+  color: #f7e6ec !important;
+  border-color: rgba(244, 198, 214, 0.22) !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #a98192 !important;
+}
+
+html.dark .bg-white\/40,
+html.dark .bg-white\/45,
+html.dark .bg-white\/50,
+html.dark .bg-white\/55,
+html.dark .bg-white\/60,
+html.dark .bg-white\/65,
+html.dark .bg-white\/70,
+html.dark .bg-white\/75,
+html.dark .bg-white\/80,
+html.dark .bg-white\/85,
+html.dark .bg-white\/90 {
+  background-color: rgba(66, 36, 50, 0.58) !important;
+  border-color: rgba(244, 198, 214, 0.16) !important;
+}
+
+html.dark .bg-white {
+  background-color: rgba(112, 54, 76, 0.85) !important;
+  color: #f7e6ec !important;
+}
+
+/* Dark English Rose FlipClock Cards */
+html.dark .flip-card-perspective {
+  background: #3a1e2c !important;
+  border-color: rgba(244, 198, 214, 0.22) !important;
+  box-shadow: 0 14px 28px -10px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 200, 220, 0.12) !important;
+}
+
+html.dark .flip-card-perspective > div[class*="top-0"] {
+  background: linear-gradient(180deg, #4b2738, #3b1e2d) !important;
+}
+
+html.dark .flip-card-perspective > div[class*="bottom-0"] {
+  background: linear-gradient(180deg, #351a27, #29131e) !important;
+}
+
+/* ============================================================================
+   Playful Luxury Motion & Micro-Animations
+   ============================================================================ */
+@keyframes fade-up-in {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes aura-drift {
+  0% {
+    background-position: 0% 50%, 100% 0%, 80% 100%, 0% 100%;
+  }
+  50% {
+    background-position: 100% 30%, 20% 80%, 10% 40%, 90% 10%;
+  }
+  100% {
+    background-position: 0% 50%, 100% 0%, 80% 100%, 0% 100%;
+  }
+}
+
+@keyframes pop-bounce {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.08);
+  }
+  70% {
+    transform: scale(0.97);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes now-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(217, 124, 152, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(217, 124, 152, 0);
+  }
+}
+
+body {
+  background-size: 160% 160%;
+  animation: aura-drift 22s ease-in-out infinite;
+}
+
+.animate-fade-up {
+  animation: fade-up-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-pop {
+  animation: pop-bounce 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.now-dot {
+  animation: now-pulse 2s ease-in-out infinite;
+}
+
+.progress-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.progress-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: shimmer-sweep 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body,
+  .animate-fade-up,
+  .animate-pop,
+  .now-dot,
+  .progress-shimmer::after {
+    animation: none !important;
+  }
+}

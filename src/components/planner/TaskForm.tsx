@@ -43,7 +43,11 @@ export function TaskForm({
   onCancel,
 }: TaskFormProps) {
   const [title, setTitle] = useState(initialTask?.title ?? "");
-  const [notes, setNotes] = useState(initialTask?.notes ?? "");
+  const initialIsDaily = Boolean(initialTask?.notes?.includes("[daily]"));
+  const [repeatDaily, setRepeatDaily] = useState(initialIsDaily);
+  const [notes, setNotes] = useState(
+    (initialTask?.notes ?? "").replace(/\[daily\]\s*/g, "").trim()
+  );
   const [dueDate, setDueDate] = useState(
     initialTask?.due_date ?? defaultDueDate
   );
@@ -70,9 +74,16 @@ export function TaskForm({
       return;
     }
 
+    const cleanNotes = notes.trim();
+    const finalNotes = repeatDaily
+      ? cleanNotes
+        ? `[daily] ${cleanNotes}`
+        : "[daily]"
+      : cleanNotes;
+
     await onSubmit({
       title: title.trim(),
-      notes: notes.trim(),
+      notes: finalNotes,
       due_date: dueDate,
       due_time: dueTime,
       pillar,
@@ -169,6 +180,16 @@ export function TaskForm({
           <option value="completed">Completed</option>
         </Select>
       </div>
+
+      <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer">
+        <input
+          type="checkbox"
+          checked={repeatDaily}
+          onChange={(e) => setRepeatDaily(e.target.checked)}
+          className="h-4 w-4 rounded border-border accent-rose"
+        />
+        <span>Repeat every day (shows automatically in Daily To-Do &amp; Calendar)</span>
+      </label>
 
       <div className="flex items-center justify-end gap-2.5 pt-1">
         {onCancel && (

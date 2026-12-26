@@ -58,6 +58,12 @@ import {
   sumExerciseForDate,
   sumWaterForDate,
 } from "@/lib/utils/wellness";
+import {
+  BOTTLE_ML,
+  bottlesToMl,
+  formatBottles,
+  mlToBottles,
+} from "@/lib/utils/water";
 import type { ExerciseLogRow, WaterLogRow, WellnessLogRow } from "@/types";
 
 const emptySubscribe = () => () => { };
@@ -240,18 +246,18 @@ export default function WellnessPage() {
     if (!todayIso) return [];
     return getRecentIsoDates(7, todayIso).map((iso) => ({
       day: formatShortDayLabel(iso),
-      ml: sumWaterForDate(waterLogs, iso),
+      bottles: mlToBottles(sumWaterForDate(waterLogs, iso)),
     }));
   }, [waterLogs, todayIso]);
 
-  const hasChartData = last7WaterChart.some((d) => d.ml > 0);
+  const hasChartData = last7WaterChart.some((d) => d.bottles > 0);
 
   const handleSaveWaterGoal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
-    const parsed = Number(waterGoalDraft);
-    if (!Number.isFinite(parsed) || parsed < 500 || parsed > 6000) {
-      setActionError("Please enter a water goal between 500 ml and 6000 ml.");
+    const parsedBottles = Number(waterGoalDraft);
+    if (!Number.isFinite(parsedBottles) || parsedBottles < 1 || parsedBottles > 12) {
+      setActionError("Please enter a daily goal between 1 and 12 bottles.");
       return;
     }
 
@@ -259,7 +265,11 @@ export default function WellnessPage() {
     setActionError(null);
     try {
       const supabase = createClient();
-      const res = await updateWaterGoal(supabase, user.id, Math.round(parsed));
+      const res = await updateWaterGoal(
+        supabase,
+        user.id,
+        bottlesToMl(parsedBottles)
+      );
       if (res.error) {
         setActionError(res.error);
       } else {
@@ -471,9 +481,9 @@ export default function WellnessPage() {
                 <Droplets className="h-4 w-4 text-rose-deep" />
               </div>
               <p className="mt-2 font-display text-3xl font-semibold text-ink">
-                {dayWaterMl}{" "}
+                {formatBottles(dayWaterMl)}{" "}
                 <span className="text-base font-normal text-ink-muted">
-                  / {waterGoalMl} ml
+                  / {formatBottles(waterGoalMl)} bottles
                 </span>
               </p>
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface/80">
@@ -492,7 +502,7 @@ export default function WellnessPage() {
                 <Droplets className="h-4 w-4 text-ink-subtle" />
               </div>
               <p className="mt-2 font-display text-3xl font-semibold text-ink">
-                {weeklySummary?.avgWaterMl ?? 0} ml
+                {formatBottles(weeklySummary?.avgWaterMl ?? 0)} bottles
               </p>
               <p className="mt-1 text-xs text-ink-muted">
                 Goal met {weeklySummary?.waterGoalDaysMet ?? 0}/7 days
@@ -538,22 +548,26 @@ export default function WellnessPage() {
             {/* Water Intake Card */}
             <Card tone="surface" className="lg:col-span-6 space-y-4">
               <CardHeader className="mb-0">
-                <CardTitle>Daily Water Intake</CardTitle>
+                <CardTitle>Daily Water Bottles</CardTitle>
                 <CardDescription>
-                  Gentle, steady hydration — log sips or bottles as you go.
+                  Track by simple bottles — no need to count milliliters.
                 </CardDescription>
               </CardHeader>
 
               <div className="flex flex-wrap gap-2">
-                {[250, 350, 500].map((amt) => (
+                {[
+                  { label: "+ ½ Bottle", ml: BOTTLE_ML / 2 },
+                  { label: "+ 1 Bottle", ml: BOTTLE_ML },
+                  { label: "+ 2 Bottles", ml: BOTTLE_ML * 2 },
+                ].map((opt) => (
                   <Button
-                    key={amt}
-                    variant="outline"
+                    key={opt.label}
+                    variant={opt.ml === BOTTLE_ML ? "primary" : "secondary"}
                     size="sm"
-                    disabled={busyId === `water-add-${amt}`}
-                    onClick={() => handleAddWater(amt)}
+                    disabled={busyId === `water-add-${opt.ml}`}
+                    onClick={() => handleAddWater(opt.ml)}
                   >
-                    + {amt} ml
+                    {opt.label}
                   </Button>
                 ))}
               </div>
@@ -563,10 +577,11 @@ export default function WellnessPage() {
                   <Input
                     id="custom-water"
                     type="number"
-                    min={50}
-                    max={5000}
-                    label="Custom amount (ml)"
-                    placeholder="e.g., 400"
+                    step="0.5"
+                    min={0.5}
+                    max={10}
+                    label="Custom bottles"
+                    placeholder="e.g., 1.5"
                     value={customWaterMl}
                     onChange={(e) => setCustomWaterMl(e.target.value)}
                   />
@@ -574,7 +589,9 @@ export default function WellnessPage() {
                 <Button
                   size="md"
                   disabled={!customWaterMl || Number(customWaterMl) <= 0}
-                  onClick={() => handleAddWater(Math.round(Number(customWaterMl)))}
+                  onClick={() =>
+                    handleAddWater(bottlesToMl(Number(customWaterMl)))
+                  }
                 >
                   Log
                 </Button>
@@ -582,16 +599,17 @@ export default function WellnessPage() {
 
               <form
                 onSubmit={handleSaveWaterGoal}
-                className="flex items-end gap-2 border-t border-border/70 pt-3"
+                className="flex items-end gap-2 border-t border-white/70 pt-3"
               >
                 <div className="flex-1">
                   <Input
                     id="water-goal-input"
                     type="number"
-                    min={500}
-                    max={6000}
-                    label={`Daily Water Goal (current: ${waterGoalMl} ml)`}
-                    placeholder={String(waterGoalMl)}
+                    step="0.5"
+                    min={1}
+                    max={12}
+                    label={`Daily Goal (current: ${formatBottles(waterGoalMl)} bottles)`}
+                    placeholder={formatBottles(waterGoalMl)}
                     value={waterGoalDraft}
                     onChange={(e) => setWaterGoalDraft(e.target.value)}
                   />
@@ -611,7 +629,7 @@ export default function WellnessPage() {
               </form>
 
               {dayWaterLogs.length > 0 && (
-                <div className="space-y-1.5 border-t border-border/70 pt-3">
+                <div className="space-y-1.5 border-t border-white/70 pt-3">
                   <p className="text-[11px] font-medium tracking-wider text-ink-subtle uppercase">
                     Logged Entries ({dayWaterLogs.length})
                   </p>
@@ -619,10 +637,13 @@ export default function WellnessPage() {
                     {dayWaterLogs.map((entry) => (
                       <div
                         key={entry.id}
-                        className="flex items-center justify-between rounded-lg bg-cream/60 px-3 py-1.5 text-xs"
+                        className="flex items-center justify-between rounded-xl bg-white/55 px-3 py-1.5 text-xs"
                       >
                         <span className="font-medium text-ink">
-                          {entry.amount_ml} ml
+                          {formatBottles(entry.amount_ml)}{" "}
+                          {mlToBottles(entry.amount_ml) === 1
+                            ? "bottle"
+                            : "bottles"}
                         </span>
                         <button
                           type="button"
@@ -843,7 +864,7 @@ export default function WellnessPage() {
               <CardHeader>
                 <CardTitle>7-Day Hydration Trend</CardTitle>
                 <CardDescription>
-                  Daily water logged in milliliters (target: {waterGoalMl} ml).
+                  Daily bottles logged (goal: {formatBottles(waterGoalMl)} bottles).
                 </CardDescription>
               </CardHeader>
               <CardContent className="h-56">
@@ -856,28 +877,29 @@ export default function WellnessPage() {
                       dataKey="day"
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fill: "#7A6660", fontSize: 12 }}
+                      tick={{ fill: "#725660", fontSize: 12 }}
                     />
                     <YAxis
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fill: "#A39089", fontSize: 11 }}
+                      tick={{ fill: "#9D808B", fontSize: 11 }}
                     />
                     <Tooltip
-                      cursor={{ fill: "#FAF6F2" }}
+                      cursor={{ fill: "rgba(255,255,255,0.45)" }}
                       contentStyle={{
-                        backgroundColor: "#FFFDFB",
-                        border: "1px solid #EADFD6",
-                        borderRadius: "12px",
+                        backgroundColor: "rgba(255,255,255,0.88)",
+                        border: "1px solid rgba(255,255,255,0.9)",
+                        borderRadius: "16px",
                         fontSize: "12px",
-                        color: "#3D2E2A",
+                        color: "#38252B",
+                        backdropFilter: "blur(12px)",
                       }}
                     />
                     <Bar
-                      dataKey="ml"
-                      name="Water (ml)"
-                      fill="#C48489"
-                      radius={[8, 8, 0, 0]}
+                      dataKey="bottles"
+                      name="Bottles"
+                      fill="#D97C98"
+                      radius={[10, 10, 0, 0]}
                       maxBarSize={42}
                     />
                   </BarChart>

@@ -22,6 +22,10 @@ export interface ProfileRow {
   avatar_path: string | null;
   year_theme: string;
   water_goal_ml: number;
+  leetcode_username: string | null;
+  leetcode_profile_url: string | null;
+  dsa_daily_target: number;
+  dsa_weekly_target: number;
   created_at: string;
   updated_at: string;
 }
@@ -79,6 +83,9 @@ export interface DsaProblemRow {
   last_practiced_at: string | null;
   notes: string | null;
   problem_url: string | null;
+  problem_slug: string | null;
+  attempted_date: string | null;
+  is_difficult: boolean;
   platform: string;
   solved_date: string | null;
   solution_url: string | null;
@@ -99,6 +106,67 @@ export interface DsaContestRow {
   rating_after: number | null;
   problems_solved: number;
   total_problems: number;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type DailyRevisionStatus =
+  | "assigned"
+  | "completed"
+  | "skipped"
+  | "rescheduled";
+
+export interface DsaDailyRevisionRow {
+  id: string;
+  user_id: string;
+  problem_id: string;
+  assigned_date: string;
+  selection_reason: string;
+  priority_score: number;
+  status: DailyRevisionStatus;
+  rescheduled_to: string | null;
+  completed_at: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type WeeklyPlanStatus = "active" | "completed" | "archived";
+
+export interface DsaWeeklyPlanRow {
+  id: string;
+  user_id: string;
+  week_start_date: string;
+  week_end_date: string;
+  daily_target: number;
+  weekly_target: number;
+  generation_version: number;
+  status: WeeklyPlanStatus;
+  review_notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type WeeklyPlanTaskKind =
+  | "revision"
+  | "new"
+  | "pending"
+  | "topic_practice";
+
+export interface DsaWeeklyPlanItemRow {
+  id: string;
+  user_id: string;
+  plan_id: string;
+  problem_id: string | null;
+  planned_date: string;
+  task_kind: WeeklyPlanTaskKind;
+  recommended_topic: string;
+  target_difficulty: LeetCodeDifficulty;
+  title_override: string | null;
+  completed: boolean;
+  completed_at: string | null;
+  sort_order: number;
   notes: string | null;
   created_at: string;
   updated_at: string;

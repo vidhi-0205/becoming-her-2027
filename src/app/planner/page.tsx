@@ -27,6 +27,7 @@ import {
   PageHeader,
   Select,
 } from "@/components/ui";
+import { ProgressRing } from "@/components/ui/ProgressRing";
 import { useAuthUser } from "@/hooks/useAuthUser";
 import {
   createTask,
@@ -38,7 +39,15 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils/cn";
 import { getTodayIsoDate } from "@/lib/utils/date";
 import { formatShortDate } from "@/lib/utils/habits";
-import type { LifePillarId, PriorityLevel, TaskRow, TaskStatus } from "@/types";
+import type {
+  CalendarEventRow,
+  CourseRow,
+  LifePillarId,
+  PriorityLevel,
+  TaskRow,
+  TaskStatus,
+  TimetableSlotRow,
+} from "@/types";
 
 const PRIORITY_RANK: Record<PriorityLevel, number> = {
   high: 0,
@@ -75,6 +84,12 @@ export default function PlannerPage() {
   const todayIso = isClient ? getTodayIsoDate() : "";
 
   const [tasks, setTasks] = useState<TaskRow[]>([]);
+  const [todayEvents, setTodayEvents] = useState<
+    Array<Pick<CalendarEventRow, "id" | "title" | "event_type" | "start_at" | "all_day">>
+  >([]);
+  const [todayClasses, setTodayClasses] = useState<
+    Array<{ id: string; label: string; time: string; meta: string }>
+  >([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -95,12 +110,56 @@ export default function PlannerPage() {
   const fetchTasks = useCallback(async () => {
     try {
       const supabase = createClient();
-      return await listTasks(supabase);
+      const today = getTodayIsoDate();
+      const dow = new Date(`${today}T12:00:00`).getDay();
+      const [tasksRes, eventsRes, coursesRes, slotsRes] = await Promise.all([
+        listTasks(supabase),
+        supabase
+          .from("calendar_events")
+          .select("id, title, event_type, start_at, all_day")
+          .order("start_at", { ascending: true })
+          .returns<Array<Pick<CalendarEventRow, "id" | "title" | "event_type" | "start_at" | "all_day">>>(),
+        supabase
+          .from("courses")
+          .select("id, code, name")
+          .eq("archived", false)
+          .returns<Array<Pick<CourseRow, "id" | "code" | "name">>>(),
+        supabase
+          .from("timetable_slots")
+          .select("id, course_id, start_time, session_type, room")
+          .eq("day_of_week", dow)
+          .order("start_time", { ascending: true })
+          .returns<Array<Pick<TimetableSlotRow, "id" | "course_id" | "start_time" | "session_type" | "room">>>(),
+      ]);
+
+      const courseMap = new Map((coursesRes.data ?? []).map((c) => [c.id, c]));
+      const filteredEvents = (eventsRes.data ?? []).filter((ev) => {
+        const d = new Date(ev.start_at);
+        const evIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        return evIso === today;
+      });
+      const classRows = (slotsRes.data ?? []).map((slot) => {
+        const c = courseMap.get(slot.course_id);
+        return {
+          id: slot.id,
+          label: c ? `${c.code} · ${c.name}` : "Class",
+          time: slot.start_time.slice(0, 5),
+          meta: [slot.session_type, slot.room].filter(Boolean).join(" · "),
+        };
+      });
+
+      return {
+        data: tasksRes.data,
+        error: tasksRes.error,
+        events: filteredEvents,
+        classes: classRows,
+      };
     } catch (err) {
       return {
         data: null,
         error: err instanceof Error ? err.message : "Failed to load tasks.",
-        isEmpty: true,
+        events: [],
+        classes: [],
       };
     }
   }, []);
@@ -110,6 +169,8 @@ export default function PlannerPage() {
     setFetchError(null);
     const result = await fetchTasks();
     setTasks(result.data ?? []);
+    setTodayEvents(result.events);
+    setTodayClasses(result.classes);
     setFetchError(result.error);
     setLoading(false);
   }, [fetchTasks]);
@@ -128,6 +189,8 @@ export default function PlannerPage() {
     fetchTasks().then((result) => {
       if (!active) return;
       setTasks(result.data ?? []);
+      setTodayEvents(result.events);
+      setTodayClasses(result.classes);
       setFetchError(result.error);
       setLoading(false);
     });
@@ -404,59 +467,104 @@ export default function PlannerPage() {
         />
       ) : (
         <>
-          {/* 1. Daily Completion Summary */}
+          {/* 1. Circular Daily Completion Rings */}
           <section aria-label="Daily Completion Summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Card>
-              <p className="text-xs font-medium tracking-wider text-ink-subtle uppercase">
-                Due Today
-              </p>
-              <p className="mt-2 font-display text-3xl font-semibold text-ink">
-                {dueTodayTasks.length}
-              </p>
-              <p className="mt-1 text-xs text-ink-muted">
-                {dueTodayTasks.length === 0
-                  ? "No tasks scheduled for today"
-                  : `${completedTodayCount} completed`}
-              </p>
-            </Card>
-
-            <Card>
-              <p className="text-xs font-medium tracking-wider text-ink-subtle uppercase">
-                Today&apos;s Completion
-              </p>
-              <p className="mt-2 font-display text-3xl font-semibold text-ink">
-                {todayRate === null ? "—" : `${todayRate}%`}
-              </p>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-champagne">
-                <div
-                  className="h-full rounded-full bg-rose transition-all duration-300"
-                  style={{ width: `${todayRate ?? 0}%` }}
-                />
+            <Card tone="blush" className="flex items-center gap-4 p-5">
+              <ProgressRing
+                value={todayRate ?? 0}
+                size={84}
+                strokeWidth={8}
+                tone="rose"
+                centerText={todayRate === null ? "—" : `${todayRate}%`}
+                subText="Today"
+              />
+              <div>
+                <p className="text-[11px] font-medium tracking-wider text-rose-deep uppercase">
+                  Completion
+                </p>
+                <p className="mt-0.5 font-display text-lg font-semibold text-ink">
+                  {completedTodayCount}/{dueTodayTasks.length} Tasks
+                </p>
+                <p className="text-xs text-ink-muted">
+                  Due today finished
+                </p>
               </div>
             </Card>
 
-            <Card>
-              <p className="text-xs font-medium tracking-wider text-ink-subtle uppercase">
-                Active Tasks
-              </p>
-              <p className="mt-2 font-display text-3xl font-semibold text-ink">
-                {activeCount}
-              </p>
-              <p className="mt-1 text-xs text-ink-muted">
-                Pending or in progress
-              </p>
+            <Card tone="lavender" className="flex items-center gap-4 p-5">
+              <ProgressRing
+                value={
+                  tasks.length > 0
+                    ? Math.round((totalCompletedCount / tasks.length) * 100)
+                    : 0
+                }
+                size={84}
+                strokeWidth={8}
+                tone="lavender"
+                centerText={String(totalCompletedCount)}
+                subText="Done"
+              />
+              <div>
+                <p className="text-[11px] font-medium tracking-wider text-ink-subtle uppercase">
+                  All-Time
+                </p>
+                <p className="mt-0.5 font-display text-lg font-semibold text-ink">
+                  Completed
+                </p>
+                <p className="text-xs text-ink-muted">
+                  Of {tasks.length} tracked
+                </p>
+              </div>
             </Card>
 
-            <Card>
-              <p className="text-xs font-medium tracking-wider text-ink-subtle uppercase">
-                Total Completed
-              </p>
-              <p className="mt-2 font-display text-3xl font-semibold text-ink">
-                {totalCompletedCount}
-              </p>
-              <p className="mt-1 text-xs text-ink-muted">
-                All-time in planner
-              </p>
+            <Card tone="champagne" className="flex items-center gap-4 p-5">
+              <ProgressRing
+                value={
+                  tasks.length > 0
+                    ? Math.round((activeCount / tasks.length) * 100)
+                    : 0
+                }
+                size={84}
+                strokeWidth={8}
+                tone="sage"
+                centerText={String(activeCount)}
+                subText="Open"
+              />
+              <div>
+                <p className="text-[11px] font-medium tracking-wider text-ink-subtle uppercase">
+                  In Focus
+                </p>
+                <p className="mt-0.5 font-display text-lg font-semibold text-ink">
+                  Active Tasks
+                </p>
+                <p className="text-xs text-ink-muted">
+                  Pending or in progress
+                </p>
+              </div>
+            </Card>
+
+            <Card tone="surface" className="flex items-center gap-4 p-5">
+              <ProgressRing
+                value={Math.min(100, (dueTodayTasks.length / 6) * 100)}
+                size={84}
+                strokeWidth={8}
+                tone="rose"
+                centerText={String(dueTodayTasks.length)}
+                subText="Due"
+              />
+              <div>
+                <p className="text-[11px] font-medium tracking-wider text-ink-subtle uppercase">
+                  Workload
+                </p>
+                <p className="mt-0.5 font-display text-lg font-semibold text-ink">
+                  Due Today
+                </p>
+                <p className="text-xs text-ink-muted">
+                  {dueTodayTasks.length === 0
+                    ? "Open, calm day"
+                    : "Scheduled for today"}
+                </p>
+              </div>
             </Card>
           </section>
 
@@ -564,6 +672,53 @@ export default function PlannerPage() {
               </CardContent>
             </Card>
           </section>
+
+          {/* 2b. Today's Calendar Events & Scheduled College Classes */}
+          {(todayEvents.length > 0 || todayClasses.length > 0) && (
+            <Card tone="lavender" className="p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg">
+                  Today&apos;s Events &amp; College Classes
+                </CardTitle>
+                <Badge tone="rose">
+                  {todayEvents.length + todayClasses.length} today
+                </Badge>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {todayClasses.map((cls) => (
+                  <div
+                    key={`cls-${cls.id}`}
+                    className="rounded-2xl border border-white/80 bg-white/60 px-3.5 py-2.5 text-xs"
+                  >
+                    <p className="font-semibold text-ink">{cls.label}</p>
+                    <p className="text-ink-muted capitalize">
+                      {cls.time}
+                      {cls.meta ? ` · ${cls.meta}` : ""}
+                    </p>
+                  </div>
+                ))}
+                {todayEvents.map((ev) => {
+                  const d = new Date(ev.start_at);
+                  const tStr = ev.all_day
+                    ? "All day"
+                    : `${String(d.getHours()).padStart(2, "0")}:${String(
+                        d.getMinutes()
+                      ).padStart(2, "0")}`;
+                  return (
+                    <div
+                      key={`ev-${ev.id}`}
+                      className="rounded-2xl border border-white/80 bg-white/60 px-3.5 py-2.5 text-xs"
+                    >
+                      <p className="font-semibold text-ink">{ev.title}</p>
+                      <p className="text-ink-muted capitalize">
+                        {tStr} · {ev.event_type.replace("_", " ")}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
 
           {/* 3. Filter, Sort & Full Task List */}
           <section className="space-y-4">
@@ -703,17 +858,22 @@ export default function PlannerPage() {
                             </button>
 
                             <div className="min-w-0 space-y-1">
-                              <p
-                                className={cn(
-                                  "font-medium text-ink",
-                                  isCompleted && "line-through text-ink-subtle"
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p
+                                  className={cn(
+                                    "font-medium text-ink",
+                                    isCompleted && "line-through text-ink-subtle"
+                                  )}
+                                >
+                                  {task.title}
+                                </p>
+                                {task.notes?.includes("[daily]") && (
+                                  <Badge tone="lavender">Daily</Badge>
                                 )}
-                              >
-                                {task.title}
-                              </p>
-                              {task.notes && (
+                              </div>
+                              {task.notes?.replace(/\[daily\]\s*/g, "").trim() && (
                                 <p className="text-sm text-ink-muted">
-                                  {task.notes}
+                                  {task.notes.replace(/\[daily\]\s*/g, "").trim()}
                                 </p>
                               )}
                               <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-ink-subtle">

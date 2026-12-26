@@ -10,6 +10,7 @@ import type {
   TimetableSlotRow,
 } from "@/types";
 import { toQueryResult } from "./base";
+import { invalidateDashboardCache } from "./dashboard";
 
 // ---------- Semesters ----------
 export async function listSemesters(
@@ -103,6 +104,7 @@ export async function createCourse(
     .select("*")
     .single<CourseRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -123,6 +125,7 @@ export async function updateCourse(
     .select("*")
     .single<CourseRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -137,6 +140,7 @@ export async function deleteCourse(
     .select("id")
     .single<{ id: string }>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -174,6 +178,7 @@ export async function createAttendanceLog(
     .select("*")
     .single<AttendanceLogRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -223,6 +228,7 @@ export async function createAcademicTask(
     .select("*")
     .single<AcademicTaskRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -243,6 +249,7 @@ export async function updateAcademicTask(
     .select("*")
     .single<AcademicTaskRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 

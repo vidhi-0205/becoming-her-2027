@@ -13,9 +13,15 @@ import {
 } from "lucide-react";
 import { ActivityHeatmap } from "@/components/dsa/ActivityHeatmap";
 import { ContestSection } from "@/components/dsa/ContestSection";
+import { CsvImportSection } from "@/components/dsa/CsvImportSection";
 import { DsaCharts } from "@/components/dsa/DsaCharts";
+import { LeetCodeProfileCard } from "@/components/dsa/LeetCodeProfileCard";
+import { ProblemDetailDrawer } from "@/components/dsa/ProblemDetailDrawer";
 import { ProblemForm, type ProblemFormValues } from "@/components/dsa/ProblemForm";
 import { StriverChecklist } from "@/components/dsa/StriverChecklist";
+import { TodayRevisionCard } from "@/components/dsa/TodayRevisionCard";
+import { WeeklyPlanSection } from "@/components/dsa/WeeklyPlanSection";
+import { WeeklyReviewSection } from "@/components/dsa/WeeklyReviewSection";
 import {
   Badge,
   Button,
@@ -34,20 +40,28 @@ import {
 import { useAuthUser } from "@/hooks/useAuthUser";
 import {
   DEFAULT_DSA_TOPICS,
-  DSA_PLATFORMS,
   type StriverSheetItem,
 } from "@/lib/constants/striverA2z";
 import {
+  archiveWeeklyPlan,
+  createDailyRevision,
   createDsaContest,
   createDsaProblem,
   createDsaRevision,
+  createWeeklyPlanWithItems,
   deleteDsaContest,
   deleteDsaProblem,
   deleteDsaRevision,
+  deleteWeeklyPlanItem,
+  listDailyRevisions,
   listDsaContests,
   listDsaProblems,
   listDsaRevisions,
+  listWeeklyPlanItems,
+  listWeeklyPlans,
+  updateDailyRevision,
   updateDsaProblem,
+  updateWeeklyPlanItem,
   type DsaContestInsertInput,
 } from "@/lib/queries/dsa";
 import { createClient } from "@/lib/supabase/client";
@@ -61,10 +75,37 @@ import {
   getActivityCountByDate,
   getUpcomingRevisions,
 } from "@/lib/utils/dsa";
+import { getWeekDates } from "@/lib/utils/calendar";
+import {
+  computeNextReviewDate,
+  computeRevisionCompletionRate,
+  selectDailyRevisionCandidate,
+} from "@/lib/utils/dailyRevision";
 import { addDaysIso, formatShortDate } from "@/lib/utils/habits";
-import type { DsaContestRow, DsaProblemRow, DsaRevisionRow } from "@/types";
+import { normalizeProblemSlug } from "@/lib/utils/leetcodeCsv";
+import {
+  computeWeeklyCollection,
+  computeWeeklyReviewInsights,
+  generateWeeklyPlanDraft,
+} from "@/lib/utils/weeklyPlan";
+import type {
+  DsaContestRow,
+  DsaDailyRevisionRow,
+  DsaProblemRow,
+  DsaRevisionRow,
+  DsaWeeklyPlanItemRow,
+  DsaWeeklyPlanRow,
+} from "@/types";
 
-type DsaTab = "overview" | "problems" | "striver" | "revisions" | "contests";
+type DsaTab =
+  | "overview"
+  | "problems"
+  | "striver"
+  | "revisions"
+  | "weekly_plan"
+  | "weekly_review"
+  | "contests"
+  | "profile";
 
 const emptySubscribe = () => () => {};
 
@@ -85,7 +126,8 @@ const STATUS_BADGE: Record<
 };
 
 export default function DsaPage() {
-  const { user, loading: authLoading } = useAuthUser();
+  const { user, profile, loading: authLoading, refresh: refreshProfile } =
+    useAuthUser();
   const isClient = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -96,6 +138,9 @@ export default function DsaPage() {
   const [activeTab, setActiveTab] = useState<DsaTab>("overview");
   const [problems, setProblems] = useState<DsaProblemRow[]>([]);
   const [revisions, setRevisions] = useState<DsaRevisionRow[]>([]);
+  const [dailyRevisions, setDailyRevisions] = useState<DsaDailyRevisionRow[]>([]);
+  const [weeklyPlans, setWeeklyPlans] = useState<DsaWeeklyPlanRow[]>([]);
+  const [weeklyPlanItems, setWeeklyPlanItems] = useState<DsaWeeklyPlanItemRow[]>([]);
   const [contests, setContests] = useState<DsaContestRow[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -113,7 +158,13 @@ export default function DsaPage() {
   const [reviseConfidence, setReviseConfidence] = useState<1 | 2 | 3 | 4 | 5>(3);
   const [reviseNotes, setReviseNotes] = useState("");
 
-  // Problem filters
+  // Problem filters, search & sorting
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"date" | "difficulty" | "revision_due">(
+    "date"
+  );
+  const [showCsvImport, setShowCsvImport] = useState(false);
+  const [detailProblem, setDetailProblem] = useState<DsaProblemRow | null>(null);
   const [topicFilter, setTopicFilter] = useState("all");
   const [difficultyFilter, setDifficultyFilter] = useState("all");
   const [platformFilter, setPlatformFilter] = useState("all");
@@ -122,25 +173,52 @@ export default function DsaPage() {
   const fetchAll = useCallback(async () => {
     try {
       const supabase = createClient();
-      const [probRes, revRes, contestRes] = await Promise.all([
+      const [probRes, revRes, dailyRes, plansRes, contestRes] = await Promise.all([
         listDsaProblems(supabase),
         listDsaRevisions(supabase),
+        listDailyRevisions(supabase),
+        listWeeklyPlans(supabase),
         listDsaContests(supabase),
       ]);
-      const error = probRes.error || revRes.error || contestRes.error;
+      const error =
+        probRes.error ||
+        revRes.error ||
+        dailyRes.error ||
+        plansRes.error ||
+        contestRes.error;
       if (error) {
-        return { problems: [], revisions: [], contests: [], error };
+        return {
+          problems: [],
+          revisions: [],
+          dailyRevisions: [],
+          weeklyPlans: [],
+          weeklyPlanItems: [],
+          contests: [],
+          error,
+        };
       }
+      const plans = plansRes.data ?? [];
+      const active = plans.find((p) => p.status === "active") ?? null;
+      const itemsRes = active
+        ? await listWeeklyPlanItems(supabase, active.id)
+        : { data: [], error: null };
+
       return {
         problems: probRes.data ?? [],
         revisions: revRes.data ?? [],
+        dailyRevisions: dailyRes.data ?? [],
+        weeklyPlans: plans,
+        weeklyPlanItems: itemsRes.data ?? [],
         contests: contestRes.data ?? [],
-        error: null,
+        error: itemsRes.error,
       };
     } catch (err) {
       return {
         problems: [],
         revisions: [],
+        dailyRevisions: [],
+        weeklyPlans: [],
+        weeklyPlanItems: [],
         contests: [],
         error: err instanceof Error ? err.message : "Failed to load DSA HQ.",
       };
@@ -153,6 +231,9 @@ export default function DsaPage() {
     const res = await fetchAll();
     setProblems(res.problems);
     setRevisions(res.revisions);
+    setDailyRevisions(res.dailyRevisions);
+    setWeeklyPlans(res.weeklyPlans);
+    setWeeklyPlanItems(res.weeklyPlanItems);
     setContests(res.contests);
     setFetchError(res.error);
     setLoading(false);
@@ -173,6 +254,9 @@ export default function DsaPage() {
       if (!active) return;
       setProblems(res.problems);
       setRevisions(res.revisions);
+      setDailyRevisions(res.dailyRevisions);
+      setWeeklyPlans(res.weeklyPlans);
+      setWeeklyPlanItems(res.weeklyPlanItems);
       setContests(res.contests);
       setFetchError(res.error);
       setLoading(false);
@@ -213,8 +297,36 @@ export default function DsaPage() {
     (r) => r.isDueOrOverdue
   ).length;
 
+  const existingSlugs = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of problems) {
+      if (p.problem_slug) set.add(p.problem_slug);
+      else {
+        const fallback = normalizeProblemSlug(p.problem_url, p.title);
+        if (fallback) set.add(fallback);
+      }
+    }
+    return set;
+  }, [problems]);
+
+  const nextRevisionByProblem = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of upcomingRevisions) {
+      if (item.revision.next_review_date) {
+        map.set(item.revision.problem_id, item.revision.next_review_date);
+      }
+    }
+    return map;
+  }, [upcomingRevisions]);
+
   const filteredProblems = useMemo(() => {
-    return problems.filter((p) => {
+    const q = searchQuery.trim().toLowerCase();
+    const diffRank = { easy: 0, medium: 1, hard: 2 };
+
+    const list = problems.filter((p) => {
+      if (q && !p.title.toLowerCase().includes(q) && !p.topic.toLowerCase().includes(q)) {
+        return false;
+      }
       if (topicFilter !== "all" && p.topic !== topicFilter) return false;
       if (difficultyFilter !== "all" && p.difficulty !== difficultyFilter) {
         return false;
@@ -225,7 +337,30 @@ export default function DsaPage() {
       if (statusFilter !== "all" && p.status !== statusFilter) return false;
       return true;
     });
-  }, [problems, topicFilter, difficultyFilter, platformFilter, statusFilter]);
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "difficulty") {
+        return diffRank[a.difficulty] - diffRank[b.difficulty];
+      }
+      if (sortBy === "revision_due") {
+        const aDue = nextRevisionByProblem.get(a.id) ?? "9999-12-31";
+        const bDue = nextRevisionByProblem.get(b.id) ?? "9999-12-31";
+        return aDue.localeCompare(bDue);
+      }
+      const aDate = a.solved_date ?? a.attempted_date ?? a.updated_at.slice(0, 10);
+      const bDate = b.solved_date ?? b.attempted_date ?? b.updated_at.slice(0, 10);
+      return bDate.localeCompare(aDate);
+    });
+  }, [
+    problems,
+    searchQuery,
+    topicFilter,
+    difficultyFilter,
+    platformFilter,
+    statusFilter,
+    sortBy,
+    nextRevisionByProblem,
+  ]);
 
   const handleCreateProblem = async (values: ProblemFormValues) => {
     if (!user) return;
@@ -241,9 +376,12 @@ export default function DsaPage() {
         difficulty: values.difficulty,
         status: values.status,
         solved_date: values.solved_date || null,
+        attempted_date: values.attempted_date || null,
         problem_url: values.problem_url || null,
+        problem_slug: values.problem_slug,
         solution_url: values.solution_url || null,
         notes: values.notes || null,
+        is_difficult: values.is_difficult,
         is_striver_a2z: values.is_striver_a2z,
         striver_step: values.striver_step || null,
       });
@@ -272,9 +410,12 @@ export default function DsaPage() {
         difficulty: values.difficulty,
         status: values.status,
         solved_date: values.solved_date || null,
+        attempted_date: values.attempted_date || null,
         problem_url: values.problem_url || null,
+        problem_slug: values.problem_slug,
         solution_url: values.solution_url || null,
         notes: values.notes || null,
+        is_difficult: values.is_difficult,
         is_striver_a2z: values.is_striver_a2z,
         striver_step: values.striver_step || null,
       });
@@ -426,6 +567,164 @@ export default function DsaPage() {
     }
   };
 
+  const problemMap = useMemo(
+    () => new Map(problems.map((p) => [p.id, p])),
+    [problems]
+  );
+
+  const todayAssignment = useMemo(() => {
+    if (!todayIso) return null;
+    return (
+      dailyRevisions.find(
+        (a) => a.assigned_date === todayIso && a.status !== "rescheduled"
+      ) ?? null
+    );
+  }, [dailyRevisions, todayIso]);
+
+  const todayAssignedProblem = todayAssignment
+    ? problemMap.get(todayAssignment.problem_id) ?? null
+    : null;
+
+  const todayLastRevisedDate = useMemo(() => {
+    if (!todayAssignment) return null;
+    const match = revisions.find(
+      (r) => r.problem_id === todayAssignment.problem_id
+    );
+    return match ? match.revised_at.slice(0, 10) : null;
+  }, [todayAssignment, revisions]);
+
+  const hasEligibleRevisionProblems = useMemo(
+    () =>
+      problems.some(
+        (p) =>
+          p.status === "solved" ||
+          p.status === "review" ||
+          p.status === "attempted"
+      ),
+    [problems]
+  );
+
+  const revisionCompletionStats = useMemo(
+    () => computeRevisionCompletionRate(dailyRevisions),
+    [dailyRevisions]
+  );
+
+  const handleAssignTodayRevision = async () => {
+    if (!user || !todayIso) return;
+    const candidate = selectDailyRevisionCandidate(
+      problems,
+      revisions,
+      dailyRevisions,
+      todayIso
+    );
+    if (!candidate) return;
+
+    setBusyKey("daily-rev-op");
+    setActionError(null);
+    try {
+      const supabase = createClient();
+      const res = await createDailyRevision(supabase, {
+        user_id: user.id,
+        problem_id: candidate.problem.id,
+        assigned_date: todayIso,
+        selection_reason: candidate.reason,
+        priority_score: candidate.score,
+      });
+      if (res.error) setActionError(res.error);
+      else if (res.data) setDailyRevisions((prev) => [res.data!, ...prev]);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleCompleteDailyRevision = async (confidence: 1 | 2 | 3 | 4 | 5) => {
+    if (!user || !todayAssignment || !todayAssignedProblem || !todayIso) return;
+    setBusyKey("daily-rev-op");
+    setActionError(null);
+    try {
+      const supabase = createClient();
+      const prevCount = revisions.filter(
+        (r) => r.problem_id === todayAssignedProblem.id
+      ).length;
+      const nextDue = computeNextReviewDate(
+        todayIso,
+        confidence,
+        prevCount,
+        Boolean(todayAssignedProblem.is_difficult)
+      );
+
+      const [assignRes, revRes] = await Promise.all([
+        updateDailyRevision(supabase, todayAssignment.id, {
+          status: "completed",
+          completed_at: new Date().toISOString(),
+        }),
+        createDsaRevision(supabase, {
+          user_id: user.id,
+          problem_id: todayAssignedProblem.id,
+          next_review_date: nextDue,
+          confidence_after: confidence,
+          notes: "Completed via Smart Daily Revision",
+        }),
+      ]);
+
+      if (assignRes.error || revRes.error) {
+        setActionError(assignRes.error || revRes.error);
+        return;
+      }
+      if (assignRes.data) {
+        setDailyRevisions((prev) =>
+          prev.map((a) => (a.id === todayAssignment.id ? assignRes.data! : a))
+        );
+      }
+      if (revRes.data) {
+        setRevisions((prev) => [revRes.data!, ...prev]);
+      }
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleSkipDailyRevision = async () => {
+    if (!todayAssignment) return;
+    setBusyKey("daily-rev-op");
+    setActionError(null);
+    try {
+      const supabase = createClient();
+      const res = await updateDailyRevision(supabase, todayAssignment.id, {
+        status: "skipped",
+      });
+      if (res.error) setActionError(res.error);
+      else if (res.data) {
+        setDailyRevisions((prev) =>
+          prev.map((a) => (a.id === todayAssignment.id ? res.data! : a))
+        );
+      }
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleRescheduleDailyRevision = async (targetDate: string) => {
+    if (!todayAssignment) return;
+    setBusyKey("daily-rev-op");
+    setActionError(null);
+    try {
+      const supabase = createClient();
+      const res = await updateDailyRevision(supabase, todayAssignment.id, {
+        status: "rescheduled",
+        rescheduled_to: targetDate,
+      });
+      if (res.error) setActionError(res.error);
+      else if (res.data) {
+        setDailyRevisions((prev) =>
+          prev.map((a) => (a.id === todayAssignment.id ? res.data! : a))
+        );
+      }
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const openQuickRevise = (problemId: string) => {
     setReviseTargetId(problemId);
     setReviseConfidence(3);
@@ -435,16 +734,149 @@ export default function DsaPage() {
     );
   };
 
+  const currentWeekStartIso = useMemo(
+    () => (todayIso ? getWeekDates(todayIso)[0] : ""),
+    [todayIso]
+  );
+
+  const activeWeeklyPlan = useMemo(
+    () =>
+      weeklyPlans.find(
+        (p) => p.week_start_date === currentWeekStartIso && p.status === "active"
+      ) ?? null,
+    [weeklyPlans, currentWeekStartIso]
+  );
+
+  const weeklyCollection = useMemo(
+    () =>
+      currentWeekStartIso
+        ? computeWeeklyCollection(problems, revisions, currentWeekStartIso)
+        : null,
+    [problems, revisions, currentWeekStartIso]
+  );
+
+  const weeklyReviewInsights = useMemo(
+    () =>
+      weeklyCollection
+        ? computeWeeklyReviewInsights(
+            weeklyCollection,
+            problems,
+            dailyRevisions,
+            activeWeeklyPlan,
+            weeklyPlanItems,
+            profile?.dsa_weekly_target ?? 12
+          )
+        : null,
+    [
+      weeklyCollection,
+      problems,
+      dailyRevisions,
+      activeWeeklyPlan,
+      weeklyPlanItems,
+      profile,
+    ]
+  );
+
+  const handleGenerateWeeklyPlan = async (regenerate: boolean) => {
+    if (!user || !currentWeekStartIso) return;
+    setBusyKey("weekly-plan-op");
+    setActionError(null);
+    try {
+      const supabase = createClient();
+      const dailyTarget = profile?.dsa_daily_target ?? 2;
+      const weeklyTarget = profile?.dsa_weekly_target ?? 12;
+      let nextVersion = 1;
+
+      if (regenerate && activeWeeklyPlan) {
+        nextVersion = activeWeeklyPlan.generation_version + 1;
+        const archRes = await archiveWeeklyPlan(supabase, activeWeeklyPlan.id);
+        if (archRes.error) {
+          setActionError(archRes.error);
+          return;
+        }
+      }
+
+      const draftItems = generateWeeklyPlanDraft(
+        problems,
+        revisions,
+        dailyRevisions,
+        currentWeekStartIso,
+        dailyTarget
+      );
+
+      const res = await createWeeklyPlanWithItems(
+        supabase,
+        {
+          user_id: user.id,
+          week_start_date: currentWeekStartIso,
+          week_end_date: addDaysIso(currentWeekStartIso, 6),
+          daily_target: dailyTarget,
+          weekly_target: weeklyTarget,
+          generation_version: nextVersion,
+        },
+        draftItems
+      );
+
+      if (res.error || !res.data) {
+        setActionError(res.error ?? "Could not generate weekly plan.");
+        return;
+      }
+
+      setWeeklyPlans((prev) => [
+        res.data!.plan,
+        ...prev.map((p) =>
+          regenerate && activeWeeklyPlan && p.id === activeWeeklyPlan.id
+            ? { ...p, status: "archived" as const }
+            : p
+        ),
+      ]);
+      setWeeklyPlanItems(res.data.items);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleTogglePlanItem = async (item: DsaWeeklyPlanItemRow) => {
+    setBusyKey("weekly-plan-op");
+    try {
+      const supabase = createClient();
+      const nextDone = !item.completed;
+      const res = await updateWeeklyPlanItem(supabase, item.id, {
+        completed: nextDone,
+        completed_at: nextDone ? new Date().toISOString() : null,
+      });
+      if (res.data) {
+        setWeeklyPlanItems((prev) =>
+          prev.map((i) => (i.id === item.id ? res.data! : i))
+        );
+      }
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleDeletePlanItem = async (itemId: string) => {
+    setBusyKey("weekly-plan-op");
+    try {
+      const supabase = createClient();
+      const res = await deleteWeeklyPlanItem(supabase, itemId);
+      if (!res.error) {
+        setWeeklyPlanItems((prev) => prev.filter((i) => i.id !== itemId));
+      }
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const tabs: Array<{ id: DsaTab; label: string }> = [
     { id: "overview", label: "Overview" },
     { id: "problems", label: `Problems (${problems.length})` },
+    { id: "revisions", label: dueRevisionCount > 0 ? `Revisions (${dueRevisionCount} due)` : "Revisions" },
+    { id: "weekly_plan", label: "Weekly Plan" },
+    { id: "weekly_review", label: "Weekly Review" },
     { id: "striver", label: "Striver A2Z" },
-    {
-      id: "revisions",
-      label:
-        dueRevisionCount > 0 ? `Revisions (${dueRevisionCount} due)` : "Revisions",
-    },
     { id: "contests", label: `Contests (${contests.length})` },
+    { id: "profile", label: "LeetCode Profile" },
   ];
 
   const problemTitleMap = useMemo(
@@ -457,15 +889,31 @@ export default function DsaPage() {
       <PageHeader
         eyebrow="Career & Study"
         title="DSA & LeetCode HQ"
-        description="Track daily solved problems, Striver A2Z progress, spaced-repetition revisions, streaks, and contests — powered by your real Supabase records."
+        description={
+          profile?.leetcode_username
+            ? `Tracking @${profile.leetcode_username} · Daily target: ${profile.dsa_daily_target ?? 2}/day · Weekly target: ${profile.dsa_weekly_target ?? 12}/week`
+            : "Track daily solved problems, Striver A2Z progress, spaced-repetition revisions, CSV imports, and contests."
+        }
         action={
-          <Button
-            onClick={() => {
-              setEditingProblem(null);
-              setActionError(null);
-              setShowProblemForm((prev) => !prev);
-            }}
-          >
+          <div className="flex flex-wrap items-center gap-2">
+            {profile?.leetcode_profile_url && (
+              <a
+                href={profile.leetcode_profile_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/80 bg-white/60 px-4 text-xs font-medium text-rose-deep backdrop-blur-md hover:bg-white/90 transition-colors"
+              >
+                <span>@{profile.leetcode_username}</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+            <Button
+              onClick={() => {
+                setEditingProblem(null);
+                setActionError(null);
+                setShowProblemForm((prev) => !prev);
+              }}
+            >
             {showProblemForm ? (
               <>
                 <X className="h-4 w-4" />
@@ -477,7 +925,8 @@ export default function DsaPage() {
                 <span>Log Problem</span>
               </>
             )}
-          </Button>
+            </Button>
+          </div>
         }
       />
 
@@ -508,6 +957,7 @@ export default function DsaPage() {
           <CardContent>
             <ProblemForm
               defaultDate={todayIso}
+              existingSlugs={existingSlugs}
               submitting={submitting}
               errorMessage={actionError}
               onSubmit={handleCreateProblem}
@@ -585,7 +1035,9 @@ export default function DsaPage() {
                 {dueRevisionCount}
               </p>
               <p className="mt-1 text-xs text-ink-muted">
-                {upcomingRevisions.length} total scheduled
+                {revisionCompletionStats.rate !== null
+                  ? `Completion rate: ${revisionCompletionStats.rate}%`
+                  : `${upcomingRevisions.length} total scheduled`}
               </p>
             </Card>
           </section>
@@ -612,6 +1064,22 @@ export default function DsaPage() {
           {/* TAB 1: Overview */}
           {activeTab === "overview" && (
             <div className="space-y-6">
+              <TodayRevisionCard
+                assignment={todayAssignment}
+                problem={todayAssignedProblem}
+                lastRevisedDate={todayLastRevisedDate}
+                busy={busyKey === "daily-rev-op"}
+                hasEligibleProblems={hasEligibleRevisionProblems}
+                onAssignToday={handleAssignTodayRevision}
+                onComplete={handleCompleteDailyRevision}
+                onSkip={handleSkipDailyRevision}
+                onReschedule={handleRescheduleDailyRevision}
+                onAddProblemClick={() => {
+                  setEditingProblem(null);
+                  setShowProblemForm(true);
+                }}
+              />
+
               <ActivityHeatmap cells={heatmapCells} />
 
               {difficultyStats.totalSolved > 0 || topicStats.length > 0 ? (
@@ -721,8 +1189,54 @@ export default function DsaPage() {
           {/* TAB 2: Problem Log */}
           {activeTab === "problems" && (
             <div className="space-y-4">
-              <Card tone="surface" className="p-4 sm:p-5">
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-ink-muted">
+                  Showing {filteredProblems.length} of {problems.length} tracked problems
+                </p>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setShowCsvImport((prev) => !prev)}
+                >
+                  {showCsvImport ? "Hide CSV Import" : "Import CSV"}
+                </Button>
+              </div>
+
+              {showCsvImport && user && (
+                <CsvImportSection
+                  userId={user.id}
+                  existingSlugs={existingSlugs}
+                  onImported={(added) => {
+                    setProblems((prev) => [...added, ...prev]);
+                  }}
+                />
+              )}
+
+              <Card tone="surface" className="p-4 sm:p-5 space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                  <div className="sm:col-span-2">
+                    <Input
+                      id="dsa-search"
+                      label="Search"
+                      placeholder="Search by title or topic..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                  </div>
+                  <Select
+                    id="dsa-sort"
+                    label="Sort By"
+                    value={sortBy}
+                    onChange={(e) =>
+                      setSortBy(
+                        e.target.value as "date" | "difficulty" | "revision_due"
+                      )
+                    }
+                  >
+                    <option value="date">Date</option>
+                    <option value="difficulty">Difficulty</option>
+                    <option value="revision_due">Revision Due</option>
+                  </Select>
                   <Select
                     id="dsa-filter-topic"
                     label="Topic"
@@ -748,19 +1262,6 @@ export default function DsaPage() {
                     <option value="hard">Hard</option>
                   </Select>
                   <Select
-                    id="dsa-filter-platform"
-                    label="Platform"
-                    value={platformFilter}
-                    onChange={(e) => setPlatformFilter(e.target.value)}
-                  >
-                    <option value="all">All Platforms</option>
-                    {DSA_PLATFORMS.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </Select>
-                  <Select
                     id="dsa-filter-status"
                     label="Status"
                     value={statusFilter}
@@ -768,9 +1269,9 @@ export default function DsaPage() {
                   >
                     <option value="all">All Statuses</option>
                     <option value="solved">Solved</option>
-                    <option value="review">Needs Review</option>
+                    <option value="review">Revision Needed</option>
                     <option value="attempted">Attempted</option>
-                    <option value="unsolved">Unsolved</option>
+                    <option value="unsolved">Not Started</option>
                   </Select>
                 </div>
               </Card>
@@ -880,6 +1381,7 @@ export default function DsaPage() {
                           <ProblemForm
                             initialProblem={p}
                             defaultDate={todayIso}
+                            existingSlugs={existingSlugs}
                             submitting={submitting}
                             errorMessage={actionError}
                             onSubmit={handleUpdateProblem}
@@ -889,9 +1391,13 @@ export default function DsaPage() {
                           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div className="min-w-0 space-y-1.5">
                               <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="font-medium text-ink">
+                                <button
+                                  type="button"
+                                  onClick={() => setDetailProblem(p)}
+                                  className="font-medium text-ink hover:text-rose-deep hover:underline underline-offset-4 text-left cursor-pointer"
+                                >
                                   {p.title}
-                                </h3>
+                                </button>
                                 <Badge tone={DIFF_BADGE[p.difficulty]}>
                                   {p.difficulty}
                                 </Badge>
@@ -990,6 +1496,22 @@ export default function DsaPage() {
           {/* TAB 4: Revisions */}
           {activeTab === "revisions" && (
             <div className="space-y-6">
+              <TodayRevisionCard
+                assignment={todayAssignment}
+                problem={todayAssignedProblem}
+                lastRevisedDate={todayLastRevisedDate}
+                busy={busyKey === "daily-rev-op"}
+                hasEligibleProblems={hasEligibleRevisionProblems}
+                onAssignToday={handleAssignTodayRevision}
+                onComplete={handleCompleteDailyRevision}
+                onSkip={handleSkipDailyRevision}
+                onReschedule={handleRescheduleDailyRevision}
+                onAddProblemClick={() => {
+                  setEditingProblem(null);
+                  setShowProblemForm(true);
+                }}
+              />
+
               {upcomingRevisions.length > 0 ? (
                 <Card tone="champagne">
                   <CardHeader>
@@ -1089,6 +1611,38 @@ export default function DsaPage() {
             </div>
           )}
 
+          {/* TAB: Weekly Study Plan */}
+          {activeTab === "weekly_plan" && currentWeekStartIso && (
+            <WeeklyPlanSection
+              weekStartIso={currentWeekStartIso}
+              activePlan={activeWeeklyPlan}
+              items={weeklyPlanItems}
+              problems={problems}
+              dailyTarget={profile?.dsa_daily_target ?? 2}
+              weeklyTarget={profile?.dsa_weekly_target ?? 12}
+              busy={busyKey === "weekly-plan-op"}
+              onGeneratePlan={handleGenerateWeeklyPlan}
+              onToggleItem={handleTogglePlanItem}
+              onDeleteItem={handleDeletePlanItem}
+            />
+          )}
+
+          {/* TAB: Weekly Review & Insights */}
+          {activeTab === "weekly_review" &&
+            weeklyCollection &&
+            weeklyReviewInsights && (
+              <WeeklyReviewSection
+                collection={weeklyCollection}
+                insights={weeklyReviewInsights}
+                revisionCompletionRate={revisionCompletionStats.rate}
+                weeklyTarget={
+                  activeWeeklyPlan?.weekly_target ??
+                  profile?.dsa_weekly_target ??
+                  12
+                }
+              />
+            )}
+
           {/* TAB 5: Contests */}
           {activeTab === "contests" && (
             <ContestSection
@@ -1097,6 +1651,30 @@ export default function DsaPage() {
               busyKey={busyKey}
               onAddContest={handleAddContest}
               onDeleteContest={handleDeleteContest}
+            />
+          )}
+
+          {/* TAB 6: LeetCode Profile Settings */}
+          {activeTab === "profile" && user && (
+            <LeetCodeProfileCard
+              userId={user.id}
+              profile={profile}
+              onSaved={refreshProfile}
+            />
+          )}
+
+          {/* Problem Detail Drawer */}
+          {detailProblem && (
+            <ProblemDetailDrawer
+              problem={detailProblem}
+              revisions={revisions}
+              onClose={() => setDetailProblem(null)}
+              onLogRevision={() => {
+                const targetId = detailProblem.id;
+                setDetailProblem(null);
+                setActiveTab("problems");
+                openQuickRevise(targetId);
+              }}
             />
           )}
         </>

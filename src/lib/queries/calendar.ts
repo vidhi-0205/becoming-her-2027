@@ -2,13 +2,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   AcademicTaskRow,
   CalendarEventRow,
+  CourseRow,
   Goal2027Row,
   InterviewRoundRow,
   JournalEntryRow,
   QueryResult,
   TaskRow,
+  TimetableSlotRow,
 } from "@/types";
+import { parseIsoDate } from "@/lib/utils/habits";
 import { toQueryResult } from "./base";
+import { invalidateDashboardCache } from "./dashboard";
 
 export type CalendarSourceKind =
   | "event"
@@ -16,7 +20,8 @@ export type CalendarSourceKind =
   | "assignment"
   | "exam"
   | "interview"
-  | "goal";
+  | "goal"
+  | "class";
 
 export interface UnifiedCalendarItem {
   id: string;
@@ -38,41 +43,61 @@ export async function listUnifiedCalendarData(supabase: SupabaseClient): Promise
     academicTasks: AcademicTaskRow[];
     interviews: InterviewRoundRow[];
     goals: Goal2027Row[];
+    courses: CourseRow[];
+    timetable: TimetableSlotRow[];
     resets: JournalEntryRow[];
   }>
 > {
-  const [eventsRes, tasksRes, acadRes, intRes, goalsRes, resetsRes] =
-    await Promise.all([
-      supabase
-        .from("calendar_events")
-        .select("*")
-        .order("start_at", { ascending: true })
-        .returns<CalendarEventRow[]>(),
-      supabase
-        .from("tasks")
-        .select("*")
-        .neq("status", "archived")
-        .returns<TaskRow[]>(),
-      supabase
-        .from("academic_tasks")
-        .select("*")
-        .returns<AcademicTaskRow[]>(),
-      supabase
-        .from("interview_rounds")
-        .select("*")
-        .returns<InterviewRoundRow[]>(),
-      supabase
-        .from("goals_2027")
-        .select("*")
-        .returns<Goal2027Row[]>(),
-      supabase
-        .from("journal_entries")
-        .select("*")
-        .eq("entry_type", "scripting")
-        .ilike("prompt", "Sunday Reset%")
-        .order("entry_date", { ascending: false })
-        .returns<JournalEntryRow[]>(),
-    ]);
+  const [
+    eventsRes,
+    tasksRes,
+    acadRes,
+    intRes,
+    goalsRes,
+    coursesRes,
+    timetableRes,
+    resetsRes,
+  ] = await Promise.all([
+    supabase
+      .from("calendar_events")
+      .select("*")
+      .order("start_at", { ascending: true })
+      .returns<CalendarEventRow[]>(),
+    supabase
+      .from("tasks")
+      .select("*")
+      .neq("status", "archived")
+      .returns<TaskRow[]>(),
+    supabase
+      .from("academic_tasks")
+      .select("*")
+      .returns<AcademicTaskRow[]>(),
+    supabase
+      .from("interview_rounds")
+      .select("*")
+      .returns<InterviewRoundRow[]>(),
+    supabase
+      .from("goals_2027")
+      .select("*")
+      .returns<Goal2027Row[]>(),
+    supabase
+      .from("courses")
+      .select("id, code, name, archived")
+      .eq("archived", false)
+      .returns<CourseRow[]>(),
+    supabase
+      .from("timetable_slots")
+      .select("*")
+      .order("start_time", { ascending: true })
+      .returns<TimetableSlotRow[]>(),
+    supabase
+      .from("journal_entries")
+      .select("*")
+      .eq("entry_type", "scripting")
+      .ilike("prompt", "Sunday Reset%")
+      .order("entry_date", { ascending: false })
+      .returns<JournalEntryRow[]>(),
+  ]);
 
   const error =
     eventsRes.error?.message ||
@@ -80,6 +105,8 @@ export async function listUnifiedCalendarData(supabase: SupabaseClient): Promise
     acadRes.error?.message ||
     intRes.error?.message ||
     goalsRes.error?.message ||
+    coursesRes.error?.message ||
+    timetableRes.error?.message ||
     resetsRes.error?.message;
 
   if (error) {
@@ -93,6 +120,8 @@ export async function listUnifiedCalendarData(supabase: SupabaseClient): Promise
       academicTasks: acadRes.data ?? [],
       interviews: intRes.data ?? [],
       goals: goalsRes.data ?? [],
+      courses: coursesRes.data ?? [],
+      timetable: timetableRes.data ?? [],
       resets: resetsRes.data ?? [],
     },
     error: null,
@@ -113,6 +142,7 @@ export async function createCalendarEvent(
     .select("*")
     .single<CalendarEventRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -133,6 +163,7 @@ export async function updateCalendarEvent(
     .select("*")
     .single<CalendarEventRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -147,16 +178,22 @@ export async function deleteCalendarEvent(
     .select("id")
     .single<{ id: string }>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
-export function buildUnifiedItems(data: {
-  events: CalendarEventRow[];
-  tasks: TaskRow[];
-  academicTasks: AcademicTaskRow[];
-  interviews: InterviewRoundRow[];
-  goals: Goal2027Row[];
-}): UnifiedCalendarItem[] {
+export function buildUnifiedItems(
+  data: {
+    events: CalendarEventRow[];
+    tasks: TaskRow[];
+    academicTasks: AcademicTaskRow[];
+    interviews: InterviewRoundRow[];
+    goals: Goal2027Row[];
+    courses?: CourseRow[];
+    timetable?: TimetableSlotRow[];
+  },
+  expandDates?: string[]
+): UnifiedCalendarItem[] {
   const items: UnifiedCalendarItem[] = [];
 
   for (const ev of data.events) {
@@ -173,7 +210,14 @@ export function buildUnifiedItems(data: {
     items.push({
       id: `event-${ev.id}`,
       rawId: ev.id,
-      source: ev.event_type === "interview" ? "interview" : ev.event_type === "exam" ? "exam" : "event",
+      source:
+        ev.event_type === "interview"
+          ? "interview"
+          : ev.event_type === "exam"
+          ? "exam"
+          : ev.event_type === "class"
+          ? "class"
+          : "event",
       title: ev.title,
       dateIso,
       timeLabel,
@@ -184,6 +228,24 @@ export function buildUnifiedItems(data: {
   }
 
   for (const t of data.tasks) {
+    const isDaily = Boolean(t.notes?.includes("[daily]"));
+    if (isDaily && expandDates && expandDates.length > 0) {
+      for (const dateIso of expandDates) {
+        items.push({
+          id: `task-${t.id}-${dateIso}`,
+          rawId: t.id,
+          source: "task",
+          title: t.title,
+          dateIso,
+          timeLabel: t.due_time ? t.due_time.slice(0, 5) : null,
+          badgeLabel: "daily",
+          href: "/planner",
+          completed: t.status === "completed",
+        });
+      }
+      continue;
+    }
+
     if (!t.due_date) continue;
     items.push({
       id: `task-${t.id}`,
@@ -192,7 +254,7 @@ export function buildUnifiedItems(data: {
       title: t.title,
       dateIso: t.due_date,
       timeLabel: t.due_time ? t.due_time.slice(0, 5) : null,
-      badgeLabel: "task",
+      badgeLabel: isDaily ? "daily" : "task",
       href: "/planner",
       completed: t.status === "completed",
     });
@@ -249,6 +311,28 @@ export function buildUnifiedItems(data: {
       href: "/goals",
       completed: g.completed,
     });
+  }
+
+  // Project weekly college timetable classes onto every matching day in view
+  if (expandDates && data.timetable && data.timetable.length > 0) {
+    const courseMap = new Map((data.courses ?? []).map((c) => [c.id, c]));
+    for (const dateIso of expandDates) {
+      const dow = parseIsoDate(dateIso).getDay();
+      for (const slot of data.timetable) {
+        if (slot.day_of_week !== dow) continue;
+        const course = courseMap.get(slot.course_id);
+        items.push({
+          id: `class-${slot.id}-${dateIso}`,
+          rawId: slot.id,
+          source: "class",
+          title: course ? `${course.code} · ${course.name}` : "Class",
+          dateIso,
+          timeLabel: slot.start_time.slice(0, 5),
+          badgeLabel: slot.room ? `${slot.session_type} · ${slot.room}` : slot.session_type,
+          href: "/college",
+        });
+      }
+    }
   }
 
   return items.sort((a, b) => {

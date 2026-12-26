@@ -10,9 +10,14 @@ import type {
   HabitRow,
   QueryResult,
   TaskRow,
+  TimetableSlotRow,
   WaterLogRow,
 } from "@/types";
 import { getIntentionByDate } from "./intentions";
+
+const DASHBOARD_CACHE_KEY = "becoming-her-2027:dashboard-cache";
+const DASHBOARD_TTL_MS = 2 * 60 * 1000; // 2 minutes
+let isDashboardDirty = false;
 
 export interface UpcomingItem {
   id: string;
@@ -32,6 +37,8 @@ export interface DashboardSnapshot {
   todayWaterMl: number;
   courses: CourseRow[];
   todayAttendanceLogs: AttendanceLogRow[];
+  todayEvents: Array<Pick<CalendarEventRow, "id" | "title" | "event_type" | "start_at" | "end_at" | "all_day">>;
+  todayTimetable: Array<Pick<TimetableSlotRow, "id" | "course_id" | "day_of_week" | "start_time" | "end_time" | "session_type" | "room">>;
   goals: {
     total: number;
     completed: number;
@@ -42,6 +49,73 @@ export interface DashboardSnapshot {
     solvedCount: number;
   };
   upcoming: UpcomingItem[];
+}
+
+interface CachedDashboard {
+  userId: string;
+  todayIso: string;
+  snapshot: DashboardSnapshot;
+  cachedAt: number;
+}
+
+export function readDashboardCache(
+  userId: string,
+  todayIso: string
+): DashboardSnapshot | null {
+  if (typeof window === "undefined" || isDashboardDirty) return null;
+  try {
+    const raw = window.localStorage.getItem(DASHBOARD_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedDashboard;
+    if (
+      parsed.userId !== userId ||
+      parsed.todayIso !== todayIso ||
+      Date.now() - parsed.cachedAt > DASHBOARD_TTL_MS
+    ) {
+      return null;
+    }
+    return parsed.snapshot;
+  } catch {
+    return null;
+  }
+}
+
+export const DASHBOARD_DIRTY_EVENT = "becoming-her-dashboard-dirty";
+
+/**
+ * Clears the short-lived dashboard cache and notifies any mounted Dashboard
+ * so edits on other pages (/habits, /planner, /wellness, etc.) reflect instantly
+ * without reloading — while read-only navigation stays 100% cached & fast.
+ */
+export function invalidateDashboardCache() {
+  isDashboardDirty = true;
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(DASHBOARD_CACHE_KEY);
+    window.dispatchEvent(new CustomEvent(DASHBOARD_DIRTY_EVENT));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function writeDashboardCache(
+  userId: string,
+  todayIso: string,
+  snapshot: DashboardSnapshot
+) {
+  isDashboardDirty = false;
+  if (typeof window === "undefined") return;
+  try {
+    const payload: CachedDashboard = {
+      userId,
+      todayIso,
+      snapshot,
+      cachedAt: Date.now(),
+    };
+    window.localStorage.setItem(DASHBOARD_CACHE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 export async function getDashboardSnapshot(
@@ -62,20 +136,23 @@ export async function getDashboardSnapshot(
     dsaRes,
     academicRes,
     eventsRes,
+    timetableRes,
   ] = await Promise.all([
     getIntentionByDate(supabase, todayIso),
     supabase
       .from("tasks")
-      .select("*")
+      .select("id, user_id, title, pillar, due_date, due_time, priority, status, completed_at, notes, created_at, updated_at")
       .neq("status", "archived")
       .order("due_date", { ascending: true, nullsFirst: false })
       .order("created_at", { ascending: false })
+      .limit(15)
       .returns<TaskRow[]>(),
     supabase
       .from("habits")
-      .select("*")
+      .select("id, user_id, title, category, frequency, target_streak, archived, created_at, updated_at")
       .eq("archived", false)
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
+      .limit(30)
       .returns<HabitRow[]>(),
     supabase
       .from("habit_logs")
@@ -89,13 +166,14 @@ export async function getDashboardSnapshot(
       .returns<Pick<WaterLogRow, "amount_ml">[]>(),
     supabase
       .from("courses")
-      .select("*")
+      .select("id, code, name, archived")
       .eq("archived", false)
       .order("code", { ascending: true })
+      .limit(20)
       .returns<CourseRow[]>(),
     supabase
       .from("attendance_logs")
-      .select("*")
+      .select("id, course_id, session_date, session_number, status")
       .eq("session_date", todayIso)
       .returns<AttendanceLogRow[]>(),
     supabase
@@ -112,7 +190,7 @@ export async function getDashboardSnapshot(
       .gte("due_date", todayIso)
       .in("status", ["pending", "in_progress"])
       .order("due_date", { ascending: true })
-      .limit(5)
+      .limit(4)
       .returns<
         Pick<
           AcademicTaskRow,
@@ -121,12 +199,20 @@ export async function getDashboardSnapshot(
       >(),
     supabase
       .from("calendar_events")
-      .select("id, title, event_type, start_at")
+      .select("id, title, event_type, start_at, end_at, all_day")
       .gte("start_at", startOfTodayUtc)
       .order("start_at", { ascending: true })
-      .limit(5)
+      .limit(10)
       .returns<
-        Pick<CalendarEventRow, "id" | "title" | "event_type" | "start_at">[]
+        Pick<CalendarEventRow, "id" | "title" | "event_type" | "start_at" | "end_at" | "all_day">[]
+      >(),
+    supabase
+      .from("timetable_slots")
+      .select("id, course_id, day_of_week, start_time, end_time, session_type, room")
+      .eq("day_of_week", new Date(`${todayIso}T12:00:00`).getDay())
+      .order("start_time", { ascending: true })
+      .returns<
+        Pick<TimetableSlotRow, "id" | "course_id" | "day_of_week" | "start_time" | "end_time" | "session_type" | "room">[]
       >(),
   ]);
 
@@ -141,7 +227,8 @@ export async function getDashboardSnapshot(
     goalsRes.error?.message ||
     dsaRes.error?.message ||
     academicRes.error?.message ||
-    eventsRes.error?.message;
+    eventsRes.error?.message ||
+    timetableRes.error?.message;
 
   if (firstError) {
     return { data: null, error: firstError, isEmpty: true };
@@ -188,7 +275,7 @@ export async function getDashboardSnapshot(
 
   const upcoming = [...upcomingDeadlines, ...upcomingEvents]
     .sort((a, b) => a.sortKey.localeCompare(b.sortKey))
-    .slice(0, 5);
+    .slice(0, 4);
 
   return {
     data: {
@@ -199,6 +286,12 @@ export async function getDashboardSnapshot(
       todayWaterMl,
       courses: coursesRes.data ?? [],
       todayAttendanceLogs: attendanceRes.data ?? [],
+      todayEvents: (eventsRes.data ?? []).filter((ev) => {
+        const d = new Date(ev.start_at);
+        const evIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        return evIso === todayIso;
+      }),
+      todayTimetable: timetableRes.data ?? [],
       goals: {
         total: allGoals.length,
         completed: completedGoals,

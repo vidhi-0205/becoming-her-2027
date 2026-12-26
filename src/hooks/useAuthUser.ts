@@ -1,102 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import type { User } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/client";
-import type { ProfileRow } from "@/types";
+import { useUserSession } from "@/components/providers/UserSessionProvider";
 
-interface AuthState {
-  user: User | null;
-  profile: ProfileRow | null;
-  loading: boolean;
-  error: string | null;
-}
+/**
+ * Reads the shared UserSessionProvider so auth.getUser() and profiles
+ * are fetched once per session instead of duplicated on every component/route.
+ */
+export function useAuthUser() {
+  const ctx = useUserSession();
 
-async function fetchAuthState(): Promise<AuthState> {
-  try {
-    const supabase = createClient();
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
-
-    if (userError) {
-      return {
-        user: null,
-        profile: null,
-        loading: false,
-        error: userError.message,
-      };
-    }
-
-    if (!user) {
-      return { user: null, profile: null, loading: false, error: null };
-    }
-
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", user.id)
-      .maybeSingle<ProfileRow>();
-
-    return {
-      user,
-      profile: profile ?? null,
-      loading: false,
-      error: profileError ? profileError.message : null,
-    };
-  } catch (err) {
+  if (!ctx) {
     return {
       user: null,
+      userId: null,
       profile: null,
       loading: false,
-      error:
-        err instanceof Error ? err.message : "Failed to load user session.",
+      error: null,
+      refresh: async () => {},
     };
   }
-}
-
-export function useAuthUser() {
-  const [state, setState] = useState<AuthState>({
-    user: null,
-    profile: null,
-    loading: true,
-    error: null,
-  });
-
-  const refresh = useCallback(async () => {
-    const nextState = await fetchAuthState();
-    setState(nextState);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    const supabase = createClient();
-
-    fetchAuthState().then((nextState) => {
-      if (active) {
-        setState(nextState);
-      }
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
-      fetchAuthState().then((nextState) => {
-        if (active) {
-          setState(nextState);
-        }
-      });
-    });
-
-    return () => {
-      active = false;
-      subscription.unsubscribe();
-    };
-  }, []);
 
   return {
-    ...state,
-    refresh,
+    user: ctx.user,
+    userId: ctx.userId,
+    profile: ctx.profile,
+    loading: ctx.loading,
+    error: ctx.error,
+    refresh: ctx.refreshProfile,
   };
 }

@@ -1,14 +1,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   DsaContestRow,
+  DsaDailyRevisionRow,
   DsaProblemRow,
   DsaRevisionRow,
   DsaTopicRow,
+  DsaWeeklyPlanItemRow,
+  DsaWeeklyPlanRow,
   LeetCodeDifficulty,
   ProblemStatus,
+  ProfileRow,
   QueryResult,
 } from "@/types";
 import { toQueryResult } from "./base";
+import { invalidateDashboardCache } from "./dashboard";
 
 export type DsaProblemInsertInput = {
   user_id?: string;
@@ -20,8 +25,11 @@ export type DsaProblemInsertInput = {
   difficulty: LeetCodeDifficulty;
   status: ProblemStatus;
   solved_date?: string | null;
+  attempted_date?: string | null;
   problem_url?: string | null;
+  problem_slug?: string | null;
   solution_url?: string | null;
+  is_difficult?: boolean;
   time_spent_minutes?: number | null;
   notes?: string | null;
   is_striver_a2z?: boolean;
@@ -72,6 +80,7 @@ export async function createDsaProblem(
     .select("*")
     .single<DsaProblemRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -90,6 +99,7 @@ export async function updateDsaProblem(
     .select("*")
     .single<DsaProblemRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -104,6 +114,7 @@ export async function deleteDsaProblem(
     .select("id")
     .single<{ id: string }>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -212,6 +223,50 @@ export async function createDsaContest(
   return toQueryResult(data, error);
 }
 
+export async function updateLeetCodeProfileSettings(
+  supabase: SupabaseClient,
+  userId: string,
+  payload: Pick<
+    ProfileRow,
+    "leetcode_username" | "leetcode_profile_url" | "dsa_daily_target" | "dsa_weekly_target"
+  >
+): Promise<QueryResult<ProfileRow>> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .update(payload)
+    .eq("id", userId)
+    .select("*")
+    .single<ProfileRow>();
+
+  return toQueryResult(data, error);
+}
+
+export async function bulkInsertDsaProblems(
+  supabase: SupabaseClient,
+  rows: DsaProblemInsertInput[]
+): Promise<QueryResult<DsaProblemRow[]>> {
+  if (rows.length === 0) {
+    return { data: [], error: null, isEmpty: true };
+  }
+
+  const { data, error } = await supabase
+    .from("dsa_problems")
+    .insert(
+      rows.map((r) => ({
+        ...r,
+        last_practiced_at:
+          r.status === "solved" || r.status === "attempted"
+            ? new Date().toISOString()
+            : null,
+      }))
+    )
+    .select("*")
+    .returns<DsaProblemRow[]>();
+
+  if (!error) invalidateDashboardCache();
+  return toQueryResult(data, error);
+}
+
 export async function deleteDsaContest(
   supabase: SupabaseClient,
   contestId: string
@@ -220,6 +275,197 @@ export async function deleteDsaContest(
     .from("dsa_contests")
     .delete()
     .eq("id", contestId)
+    .select("id")
+    .single<{ id: string }>();
+
+  return toQueryResult(data, error);
+}
+
+// ---------- Smart Daily Revisions ----------
+export async function listDailyRevisions(
+  supabase: SupabaseClient
+): Promise<QueryResult<DsaDailyRevisionRow[]>> {
+  const { data, error } = await supabase
+    .from("dsa_daily_revisions")
+    .select("*")
+    .order("assigned_date", { ascending: false })
+    .order("created_at", { ascending: false })
+    .returns<DsaDailyRevisionRow[]>();
+
+  return toQueryResult(data, error);
+}
+
+export async function createDailyRevision(
+  supabase: SupabaseClient,
+  payload: {
+    user_id: string;
+    problem_id: string;
+    assigned_date: string;
+    selection_reason: string;
+    priority_score: number;
+  }
+): Promise<QueryResult<DsaDailyRevisionRow>> {
+  const { data, error } = await supabase
+    .from("dsa_daily_revisions")
+    .insert({ ...payload, status: "assigned" })
+    .select("*")
+    .single<DsaDailyRevisionRow>();
+
+  return toQueryResult(data, error);
+}
+
+export async function updateDailyRevision(
+  supabase: SupabaseClient,
+  id: string,
+  updates: Partial<
+    Pick<
+      DsaDailyRevisionRow,
+      "status" | "rescheduled_to" | "completed_at" | "notes"
+    >
+  >
+): Promise<QueryResult<DsaDailyRevisionRow>> {
+  const { data, error } = await supabase
+    .from("dsa_daily_revisions")
+    .update(updates)
+    .eq("id", id)
+    .select("*")
+    .single<DsaDailyRevisionRow>();
+
+  return toQueryResult(data, error);
+}
+
+// ---------- Weekly Study Plans ----------
+export async function listWeeklyPlans(
+  supabase: SupabaseClient
+): Promise<QueryResult<DsaWeeklyPlanRow[]>> {
+  const { data, error } = await supabase
+    .from("dsa_weekly_plans")
+    .select("*")
+    .order("week_start_date", { ascending: false })
+    .order("generation_version", { ascending: false })
+    .returns<DsaWeeklyPlanRow[]>();
+
+  return toQueryResult(data, error);
+}
+
+export async function listWeeklyPlanItems(
+  supabase: SupabaseClient,
+  planId: string
+): Promise<QueryResult<DsaWeeklyPlanItemRow[]>> {
+  const { data, error } = await supabase
+    .from("dsa_weekly_plan_items")
+    .select("*")
+    .eq("plan_id", planId)
+    .order("planned_date", { ascending: true })
+    .order("sort_order", { ascending: true })
+    .returns<DsaWeeklyPlanItemRow[]>();
+
+  return toQueryResult(data, error);
+}
+
+export async function createWeeklyPlanWithItems(
+  supabase: SupabaseClient,
+  planPayload: {
+    user_id: string;
+    week_start_date: string;
+    week_end_date: string;
+    daily_target: number;
+    weekly_target: number;
+    generation_version: number;
+  },
+  items: Array<
+    Omit<
+      DsaWeeklyPlanItemRow,
+      "id" | "user_id" | "plan_id" | "completed" | "completed_at" | "created_at" | "updated_at"
+    >
+  >
+): Promise<
+  QueryResult<{ plan: DsaWeeklyPlanRow; items: DsaWeeklyPlanItemRow[] }>
+> {
+  const { data: plan, error: planErr } = await supabase
+    .from("dsa_weekly_plans")
+    .insert({ ...planPayload, status: "active" })
+    .select("*")
+    .single<DsaWeeklyPlanRow>();
+
+  if (planErr || !plan) {
+    return {
+      data: null,
+      error: planErr?.message ?? "Could not create weekly plan.",
+      isEmpty: true,
+    };
+  }
+
+  if (items.length === 0) {
+    return { data: { plan, items: [] }, error: null, isEmpty: false };
+  }
+
+  const { data: createdItems, error: itemsErr } = await supabase
+    .from("dsa_weekly_plan_items")
+    .insert(
+      items.map((item) => ({
+        ...item,
+        user_id: planPayload.user_id,
+        plan_id: plan.id,
+        completed: false,
+      }))
+    )
+    .select("*")
+    .returns<DsaWeeklyPlanItemRow[]>();
+
+  if (itemsErr) {
+    return { data: null, error: itemsErr.message, isEmpty: true };
+  }
+
+  return {
+    data: { plan, items: createdItems ?? [] },
+    error: null,
+    isEmpty: false,
+  };
+}
+
+export async function archiveWeeklyPlan(
+  supabase: SupabaseClient,
+  planId: string
+): Promise<QueryResult<DsaWeeklyPlanRow>> {
+  const { data, error } = await supabase
+    .from("dsa_weekly_plans")
+    .update({ status: "archived" })
+    .eq("id", planId)
+    .select("*")
+    .single<DsaWeeklyPlanRow>();
+
+  return toQueryResult(data, error);
+}
+
+export async function updateWeeklyPlanItem(
+  supabase: SupabaseClient,
+  itemId: string,
+  updates: Partial<
+    Pick<
+      DsaWeeklyPlanItemRow,
+      "completed" | "completed_at" | "planned_date" | "notes"
+    >
+  >
+): Promise<QueryResult<DsaWeeklyPlanItemRow>> {
+  const { data, error } = await supabase
+    .from("dsa_weekly_plan_items")
+    .update(updates)
+    .eq("id", itemId)
+    .select("*")
+    .single<DsaWeeklyPlanItemRow>();
+
+  return toQueryResult(data, error);
+}
+
+export async function deleteWeeklyPlanItem(
+  supabase: SupabaseClient,
+  itemId: string
+): Promise<QueryResult<{ id: string }>> {
+  const { data, error } = await supabase
+    .from("dsa_weekly_plan_items")
+    .delete()
+    .eq("id", itemId)
     .select("id")
     .single<{ id: string }>();
 

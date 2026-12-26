@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { HabitFrequency, HabitLogRow, HabitRow, QueryResult } from "@/types";
 import { toQueryResult } from "./base";
+import { invalidateDashboardCache } from "./dashboard";
 
 export type HabitCategory = HabitRow["category"];
 
@@ -47,6 +48,7 @@ export async function createHabit(
     .select("*")
     .single<HabitRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -62,6 +64,7 @@ export async function updateHabit(
     .select("*")
     .single<HabitRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -76,6 +79,7 @@ export async function deleteHabit(
     .select("id")
     .single<{ id: string }>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -119,6 +123,7 @@ export async function logHabitCompletion(
     .select("*")
     .single<HabitLogRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -135,5 +140,6 @@ export async function removeHabitCompletion(
     .select("id")
     .maybeSingle<{ id: string }>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }

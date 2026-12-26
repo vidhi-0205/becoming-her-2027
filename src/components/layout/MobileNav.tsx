@@ -3,7 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Menu, X } from "lucide-react";
+import { LogOut, Menu, Moon, Sun, X } from "lucide-react";
+import { useTheme } from "@/components/providers/ThemeProvider";
+import { clearUserSessionCache } from "@/components/providers/UserSessionProvider";
 import { NAV_GROUPS, NAVIGATION_ITEMS } from "@/lib/constants/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils/cn";
@@ -12,6 +14,7 @@ import { NavIcon } from "./NavIcon";
 export function MobileNav() {
   const pathname = usePathname();
   const router = useRouter();
+  const { theme, toggleTheme } = useTheme();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -20,6 +23,7 @@ export function MobileNav() {
     try {
       const supabase = createClient();
       await supabase.auth.signOut();
+      clearUserSessionCache();
       setDrawerOpen(false);
       router.push("/login");
       router.refresh();
@@ -41,15 +45,29 @@ export function MobileNav() {
           </span>
         </Link>
 
-        <button
-          type="button"
-          onClick={() => setDrawerOpen((prev) => !prev)}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-white/60 text-rose-deep transition-colors hover:bg-white/90 cursor-pointer"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen((prev) => !prev)}
           aria-label={drawerOpen ? "Close navigation menu" : "Open navigation menu"}
           aria-expanded={drawerOpen}
           className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-cream text-ink transition-colors hover:bg-champagne/60 cursor-pointer"
         >
-          {drawerOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-        </button>
+            {drawerOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+        </div>
       </header>
 
       {/* Tablet/Mobile Slide-down Drawer */}

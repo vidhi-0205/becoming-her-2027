@@ -7,6 +7,7 @@ import type {
   TaskStatus,
 } from "@/types";
 import { toQueryResult } from "./base";
+import { invalidateDashboardCache } from "./dashboard";
 
 export type TaskInsertInput = {
   user_id?: string;
@@ -71,6 +72,7 @@ export async function createTask(
     .select("*")
     .single<TaskRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -97,6 +99,7 @@ export async function updateTask(
     .select("*")
     .single<TaskRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -111,5 +114,6 @@ export async function deleteTask(
     .select("id")
     .single<{ id: string }>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }

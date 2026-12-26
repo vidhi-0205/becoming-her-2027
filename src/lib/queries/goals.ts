@@ -9,6 +9,7 @@ import type {
   VisionBoardItemRow,
 } from "@/types";
 import { toQueryResult } from "./base";
+import { invalidateDashboardCache } from "./dashboard";
 
 // ---------- Vision Board ----------
 export async function listVisionItems(
@@ -279,6 +280,7 @@ export async function createGoal(
     .select("*")
     .single<Goal2027Row>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -299,6 +301,7 @@ export async function updateGoal(
     .select("*")
     .single<Goal2027Row>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -313,6 +316,7 @@ export async function deleteGoal(
     .select("id")
     .single<{ id: string }>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 

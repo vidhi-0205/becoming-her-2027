@@ -26,6 +26,7 @@ import {
   LoadingState,
   PageHeader,
 } from "@/components/ui";
+import { ProgressRing } from "@/components/ui/ProgressRing";
 import { useAuthUser } from "@/hooks/useAuthUser";
 import {
   createHabit,
@@ -417,69 +418,125 @@ export default function HabitsPage() {
         />
       ) : (
         <>
-          {/* 1. Real Consistency Summary */}
+          {/* 1. Circular Streak & Consistency Rings */}
           <section aria-label="Habit Summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Card>
-              <p className="text-xs font-medium tracking-wider text-ink-subtle uppercase">
-                {selectedDate === todayIso
-                  ? "Completed Today"
-                  : `Completed ${formatShortDate(selectedDate)}`}
-              </p>
-              <p className="mt-2 font-display text-3xl font-semibold text-ink">
-                {activeHabits.length === 0
-                  ? "—"
-                  : `${summaryStats.completedOnSelectedDate}/${activeHabits.length}`}
-              </p>
-              <p className="mt-1 text-xs text-ink-muted">
-                Active daily rituals
-              </p>
+            <Card tone="blush" className="flex items-center gap-4 p-5">
+              <ProgressRing
+                value={
+                  activeHabits.length > 0
+                    ? Math.round(
+                        (summaryStats.completedOnSelectedDate /
+                          activeHabits.length) *
+                          100
+                      )
+                    : 0
+                }
+                size={84}
+                strokeWidth={8}
+                tone="rose"
+                centerText={
+                  activeHabits.length === 0
+                    ? "—"
+                    : `${summaryStats.completedOnSelectedDate}/${activeHabits.length}`
+                }
+                subText="Done"
+              />
+              <div>
+                <p className="text-[11px] font-medium tracking-wider text-rose-deep uppercase">
+                  {selectedDate === todayIso
+                    ? "Today"
+                    : formatShortDate(selectedDate)}
+                </p>
+                <p className="mt-0.5 font-display text-lg font-semibold text-ink">
+                  Daily Rituals
+                </p>
+                <p className="text-xs text-ink-muted">
+                  Active habits completed
+                </p>
+              </div>
             </Card>
 
-            <Card>
-              <p className="text-xs font-medium tracking-wider text-ink-subtle uppercase">
-                7-Day Consistency
-              </p>
-              <p className="mt-2 font-display text-3xl font-semibold text-ink">
-                {summaryStats.avgWeeklyRate === null
-                  ? "—"
-                  : `${summaryStats.avgWeeklyRate}%`}
-              </p>
-              <p className="mt-1 text-xs text-ink-muted">
-                Rolling weekly average
-              </p>
+            <Card tone="lavender" className="flex items-center gap-4 p-5">
+              <ProgressRing
+                value={summaryStats.avgWeeklyRate ?? 0}
+                size={84}
+                strokeWidth={8}
+                tone="lavender"
+                centerText={
+                  summaryStats.avgWeeklyRate === null
+                    ? "—"
+                    : `${summaryStats.avgWeeklyRate}%`
+                }
+                subText="7 Days"
+              />
+              <div>
+                <p className="text-[11px] font-medium tracking-wider text-ink-subtle uppercase">
+                  Weekly Flow
+                </p>
+                <p className="mt-0.5 font-display text-lg font-semibold text-ink">
+                  Consistency
+                </p>
+                <p className="text-xs text-ink-muted">
+                  Rolling 7-day average
+                </p>
+              </div>
             </Card>
 
-            <Card>
-              <p className="text-xs font-medium tracking-wider text-ink-subtle uppercase">
-                30-Day Consistency
-              </p>
-              <p className="mt-2 font-display text-3xl font-semibold text-ink">
-                {summaryStats.avgMonthlyRate === null
-                  ? "—"
-                  : `${summaryStats.avgMonthlyRate}%`}
-              </p>
-              <p className="mt-1 text-xs text-ink-muted">
-                Rolling monthly average
-              </p>
+            <Card tone="champagne" className="flex items-center gap-4 p-5">
+              <ProgressRing
+                value={summaryStats.avgMonthlyRate ?? 0}
+                size={84}
+                strokeWidth={8}
+                tone="sage"
+                centerText={
+                  summaryStats.avgMonthlyRate === null
+                    ? "—"
+                    : `${summaryStats.avgMonthlyRate}%`
+                }
+                subText="30 Days"
+              />
+              <div>
+                <p className="text-[11px] font-medium tracking-wider text-ink-subtle uppercase">
+                  Monthly Rhythm
+                </p>
+                <p className="mt-0.5 font-display text-lg font-semibold text-ink">
+                  Consistency
+                </p>
+                <p className="text-xs text-ink-muted">
+                  Rolling 30-day average
+                </p>
+              </div>
             </Card>
 
-            <Card>
-              <p className="text-xs font-medium tracking-wider text-ink-subtle uppercase">
-                Best Active Streak
-              </p>
-              <p className="mt-2 inline-flex items-center gap-1.5 font-display text-3xl font-semibold text-ink">
-                {activeHabits.length === 0 ? (
-                  "—"
-                ) : (
-                  <>
-                    <Flame className="h-5 w-5 text-rose-deep" />
-                    {summaryStats.bestCurrentStreak}d
-                  </>
-                )}
-              </p>
-              <p className="mt-1 text-xs text-ink-muted">
-                Consecutive days logged
-              </p>
+            <Card tone="surface" className="flex items-center gap-4 p-5">
+              <ProgressRing
+                value={
+                  activeHabits.length > 0
+                    ? Math.min(100, (summaryStats.bestCurrentStreak / 21) * 100)
+                    : 0
+                }
+                size={84}
+                strokeWidth={8}
+                tone="rose"
+                centerText={
+                  activeHabits.length === 0
+                    ? "—"
+                    : `${summaryStats.bestCurrentStreak}d`
+                }
+                subText="Streak"
+              />
+              <div>
+                <p className="inline-flex items-center gap-1 text-[11px] font-medium tracking-wider text-rose-deep uppercase">
+                  <Flame className="h-3 w-3" />
+                  Best Streak
+                </p>
+                <p className="mt-0.5 font-display text-lg font-semibold text-ink">
+                  Active Flow
+                </p>
+                <p className="text-xs text-ink-muted">
+                  21-day habit ring
+                </p>
+              </div>
             </Card>
           </section>
 
@@ -657,21 +714,15 @@ export default function HabitsPage() {
                                     handleToggleDateLog(habit.id, dayIso)
                                   }
                                   className={cn(
-                                    "flex h-10 w-8 flex-col items-center justify-center rounded-lg border text-[10px] font-medium transition-colors disabled:opacity-60 cursor-pointer",
+                                    "flex h-9 w-9 flex-col items-center justify-center rounded-full border text-[10px] font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 disabled:opacity-60 cursor-pointer",
                                     done
-                                      ? "border-rose/30 bg-blush text-rose-deep"
-                                      : "border-border bg-cream/60 text-ink-subtle hover:border-border-strong",
+                                      ? "animate-pop border-white bg-gradient-to-br from-[#e589a5] to-[#be8cd8] text-white shadow-[0_6px_14px_-6px_rgba(190,90,122,0.55)]"
+                                      : "border-white/75 bg-white/50 text-ink-subtle hover:bg-white/85",
                                     dayIso === selectedDate &&
-                                      "ring-2 ring-rose/30"
+                                      "ring-2 ring-rose/40"
                                   )}
                                 >
                                   <span>{formatShortDayLabel(dayIso)}</span>
-                                  <span
-                                    className={cn(
-                                      "mt-0.5 h-1.5 w-1.5 rounded-full",
-                                      done ? "bg-rose-deep" : "bg-border-strong"
-                                    )}
-                                  />
                                 </button>
                               );
                             })}

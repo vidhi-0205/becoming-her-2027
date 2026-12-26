@@ -7,6 +7,7 @@ import type {
   WellnessLogRow,
 } from "@/types";
 import { toQueryResult } from "./base";
+import { invalidateDashboardCache } from "./dashboard";
 
 export async function updateWaterGoal(
   supabase: SupabaseClient,
@@ -59,6 +60,7 @@ export async function createWaterLog(
     .select("*")
     .single<WaterLogRow>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 
@@ -73,6 +75,7 @@ export async function deleteWaterLog(
     .select("id")
     .single<{ id: string }>();
 
+  if (!error) invalidateDashboardCache();
   return toQueryResult(data, error);
 }
 

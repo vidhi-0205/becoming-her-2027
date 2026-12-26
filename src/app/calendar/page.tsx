@@ -64,6 +64,26 @@ const emptySubscribe = () => () => {};
 
 const WEEKDAY_HEADERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+const SOURCE_DOT_COLOR: Record<CalendarSourceKind, string> = {
+  event: "bg-[#b091d8]",
+  task: "bg-[#d97c98]",
+  assignment: "bg-[#c7a189]",
+  exam: "bg-[#c24f72]",
+  interview: "bg-[#b5476e]",
+  goal: "bg-[#7ea88e]",
+  class: "bg-[#e3a884]",
+};
+
+const SOURCE_PILL_STYLE: Record<CalendarSourceKind, string> = {
+  event: "bg-[#eee6f9]/85 text-[#543a74]",
+  task: "bg-[#f9dee7]/85 text-[#6e2f46]",
+  assignment: "bg-[#f3eae4]/85 text-[#5e463a]",
+  exam: "bg-[#f4c7d6]/90 text-[#6e1f3a]",
+  interview: "bg-[#f5cddc]/90 text-[#6a1f3d]",
+  goal: "bg-[#e2f1e8]/85 text-[#2f5d42]",
+  class: "bg-[#fae8dc]/85 text-[#69432d]",
+};
+
 const SOURCE_BADGE_TONE: Record<
   CalendarSourceKind,
   "rose" | "lavender" | "champagne" | "sage" | "neutral"
@@ -74,10 +94,12 @@ const SOURCE_BADGE_TONE: Record<
   exam: "rose",
   interview: "rose",
   goal: "sage",
+  class: "champagne",
 };
 
 const SOURCE_FILTERS: Array<{ value: "all" | CalendarSourceKind; label: string }> = [
   { value: "all", label: "All" },
+  { value: "class", label: "Classes" },
   { value: "event", label: "Events" },
   { value: "task", label: "Tasks" },
   { value: "assignment", label: "Assignments" },
@@ -111,6 +133,8 @@ export default function CalendarPage() {
   const [academicTasks, setAcademicTasks] = useState<AcademicTaskRow[]>([]);
   const [interviews, setInterviews] = useState<InterviewRoundRow[]>([]);
   const [goals, setGoals] = useState<Goal2027Row[]>([]);
+  const [courses, setCourses] = useState<import("@/types").CourseRow[]>([]);
+  const [timetable, setTimetable] = useState<import("@/types").TimetableSlotRow[]>([]);
   const [pastResets, setPastResets] = useState<JournalEntryRow[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -155,6 +179,8 @@ export default function CalendarPage() {
     setAcademicTasks(res.data.academicTasks);
     setInterviews(res.data.interviews);
     setGoals(res.data.goals);
+    setCourses(res.data.courses);
+    setTimetable(res.data.timetable);
     setPastResets(res.data.resets);
     setFetchError(null);
   }, []);
@@ -188,9 +214,41 @@ export default function CalendarPage() {
     };
   }, [authLoading, user, fetchAll, applyData]);
 
+  const cursorDate = cursorIso ? parseIsoDate(cursorIso) : null;
+  const monthCells = useMemo(
+    () =>
+      cursorDate
+        ? getMonthGridDates(cursorDate.getFullYear(), cursorDate.getMonth())
+        : [],
+    [cursorDate]
+  );
+  const weekDates = useMemo(
+    () => (cursorIso ? getWeekDates(cursorIso) : []),
+    [cursorIso]
+  );
+
+  const visibleDatesForExpand = useMemo(() => {
+    if (view === "month") return monthCells;
+    if (view === "week") return weekDates;
+    return cursorIso ? [cursorIso] : [];
+  }, [view, monthCells, weekDates, cursorIso]);
+
   const allItems = useMemo(
-    () => buildUnifiedItems({ events, tasks, academicTasks, interviews, goals }),
-    [events, tasks, academicTasks, interviews, goals]
+    () =>
+      buildUnifiedItems(
+        { events, tasks, academicTasks, interviews, goals, courses, timetable },
+        visibleDatesForExpand
+      ),
+    [
+      events,
+      tasks,
+      academicTasks,
+      interviews,
+      goals,
+      courses,
+      timetable,
+      visibleDatesForExpand,
+    ]
   );
 
   const filteredItems = useMemo(() => {
@@ -214,19 +272,6 @@ export default function CalendarPage() {
       .filter((item) => item.dateIso >= todayIso && !item.completed)
       .slice(0, 6);
   }, [allItems, todayIso]);
-
-  const cursorDate = cursorIso ? parseIsoDate(cursorIso) : null;
-  const monthCells = useMemo(
-    () =>
-      cursorDate
-        ? getMonthGridDates(cursorDate.getFullYear(), cursorDate.getMonth())
-        : [],
-    [cursorDate]
-  );
-  const weekDates = useMemo(
-    () => (cursorIso ? getWeekDates(cursorIso) : []),
-    [cursorIso]
-  );
 
   const shiftPeriod = (direction: -1 | 1) => {
     if (!cursorIso || !cursorDate) return;
@@ -690,66 +735,162 @@ export default function CalendarPage() {
                   ))}
                 </div>
 
-                {/* MONTH VIEW */}
+                {/* MONTH VIEW — Airy Color-Coded Apple-Style Glass Grid */}
                 {view === "month" && cursorDate && (
-                  <Card tone="surface" className="p-3 sm:p-4">
-                    <div className="grid grid-cols-7 gap-1 pb-2 text-center text-[11px] font-medium tracking-wider text-ink-subtle uppercase">
-                      {WEEKDAY_HEADERS.map((d) => (
-                        <div key={d}>{d}</div>
-                      ))}
-                    </div>
-                    <div className="grid grid-cols-7 gap-1">
-                      {monthCells.map((cellIso) => {
-                        const cellDate = parseIsoDate(cellIso);
-                        const inMonth =
-                          cellDate.getMonth() === cursorDate.getMonth();
-                        const isToday = cellIso === todayIso;
-                        const cellItems = itemsByDate.get(cellIso) ?? [];
+                  <div className="space-y-4">
+                    <Card tone="surface" className="p-3 sm:p-5">
+                      <div className="grid grid-cols-7 gap-1.5 pb-2.5 text-center text-[10px] font-semibold tracking-[0.16em] text-ink-subtle uppercase">
+                        {WEEKDAY_HEADERS.map((d) => (
+                          <div key={d}>{d}</div>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-7 gap-1.5">
+                        {monthCells.map((cellIso) => {
+                          const cellDate = parseIsoDate(cellIso);
+                          const inMonth =
+                            cellDate.getMonth() === cursorDate.getMonth();
+                          const isToday = cellIso === todayIso;
+                          const isSelected = cellIso === cursorIso;
+                          const cellItems = itemsByDate.get(cellIso) ?? [];
 
-                        return (
-                          <button
-                            key={cellIso}
-                            type="button"
-                            onClick={() => {
-                              setCursorOverride(cellIso);
-                              setView("day");
-                            }}
-                            className={cn(
-                              "flex min-h-[76px] flex-col items-start rounded-xl border p-1.5 text-left transition-colors cursor-pointer",
-                              inMonth
-                                ? "border-border bg-cream/40 hover:bg-champagne/40"
-                                : "border-transparent bg-transparent text-ink-subtle/60",
-                              isToday && "border-rose bg-blush/40"
-                            )}
-                          >
-                            <span
+                          return (
+                            <button
+                              key={cellIso}
+                              type="button"
+                              onClick={() => setCursorOverride(cellIso)}
                               className={cn(
-                                "text-xs font-medium",
-                                isToday ? "text-rose-deep font-semibold" : "text-ink"
+                                "group flex h-[86px] flex-col justify-between overflow-hidden rounded-2xl border p-1.5 sm:p-2 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md cursor-pointer",
+                                inMonth
+                                  ? "border-white/75 bg-white/45 hover:bg-white/75"
+                                  : "border-transparent bg-transparent opacity-40 hover:opacity-70",
+                                isToday &&
+                                  "border-rose/60 bg-gradient-to-br from-[#ffeef4]/85 to-[#f6ecfc]/75",
+                                isSelected &&
+                                  "ring-2 ring-rose/45 border-white shadow-[var(--shadow-card)]"
                               )}
                             >
-                              {cellDate.getDate()}
-                            </span>
-                            <div className="mt-1 w-full space-y-0.5">
-                              {cellItems.slice(0, 2).map((item) => (
-                                <p
-                                  key={item.id}
-                                  className="truncate rounded bg-blush/70 px-1 py-0.5 text-[10px] text-ink"
+                              <div className="flex w-full items-center justify-between">
+                                <span
+                                  className={cn(
+                                    "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium",
+                                    isToday
+                                      ? "bg-rose text-white font-semibold shadow-sm"
+                                      : "text-ink"
+                                  )}
                                 >
-                                  {item.title}
-                                </p>
-                              ))}
-                              {cellItems.length > 2 && (
-                                <p className="text-[10px] text-ink-subtle">
-                                  +{cellItems.length - 2} more
-                                </p>
+                                  {cellDate.getDate()}
+                                </span>
+                                {cellItems.length > 0 && (
+                                  <span className="rounded-full bg-white/75 px-1.5 py-0.5 text-[9px] font-semibold text-rose-deep">
+                                    {cellItems.length}
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Clean Color-Coded Dots (zero overflow even with 10+ events!) */}
+                              {cellItems.length > 0 && (
+                                <div className="w-full space-y-1">
+                                  <p
+                                    className={cn(
+                                      "hidden sm:block truncate rounded-md px-1.5 py-0.5 text-[9.5px] font-medium leading-tight",
+                                      SOURCE_PILL_STYLE[cellItems[0].source]
+                                    )}
+                                  >
+                                    {cellItems[0].title}
+                                  </p>
+                                  <div className="flex flex-wrap items-center gap-1 px-0.5">
+                                    {cellItems.slice(0, 6).map((item) => (
+                                      <span
+                                        key={item.id}
+                                        title={item.title}
+                                        className={cn(
+                                          "h-1.5 w-1.5 rounded-full",
+                                          SOURCE_DOT_COLOR[item.source]
+                                        )}
+                                      />
+                                    ))}
+                                    {cellItems.length > 6 && (
+                                      <span className="text-[8px] font-semibold text-ink-subtle">
+                                        +{cellItems.length - 6}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
                               )}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </Card>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Subtle Color Legend */}
+                      <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-white/65 pt-3 text-[11px] text-ink-muted">
+                        {(
+                          [
+                            ["class", "Class"],
+                            ["task", "Task"],
+                            ["event", "Event"],
+                            ["assignment", "Assignment"],
+                            ["exam", "Exam"],
+                            ["interview", "Interview"],
+                            ["goal", "Goal"],
+                          ] as const
+                        ).map(([key, label]) => (
+                          <span key={key} className="inline-flex items-center gap-1.5">
+                            <span
+                              className={cn(
+                                "h-2 w-2 rounded-full",
+                                SOURCE_DOT_COLOR[key]
+                              )}
+                            />
+                            <span>{label}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </Card>
+
+                    {/* Selected Day Drawer Card (no losing your place in the month!) */}
+                    <Card tone="blush" className="animate-fade-up p-5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-[10px] font-medium tracking-[0.2em] text-rose-deep uppercase">
+                            Selected Day
+                          </p>
+                          <h3 className="font-display text-2xl font-semibold text-ink">
+                            {formatShortDate(cursorIso)}
+                          </h3>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setView("day")}
+                          >
+                            Full Day View
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setEvDate(cursorIso);
+                              setShowEventForm(true);
+                            }}
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>Add Event</span>
+                          </Button>
+                        </div>
+                      </div>
+
+                      {(itemsByDate.get(cursorIso) ?? []).length === 0 ? (
+                        <p className="rounded-2xl border border-white/75 bg-white/45 px-4 py-4 text-center text-xs text-ink-muted">
+                          Open, peaceful day — nothing scheduled yet.
+                        </p>
+                      ) : (
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {(itemsByDate.get(cursorIso) ?? []).map(renderItemRow)}
+                        </div>
+                      )}
+                    </Card>
+                  </div>
                 )}
 
                 {/* WEEK VIEW */}

@@ -3,7 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { LogOut, Moon, Sun } from "lucide-react";
+import { useTheme } from "@/components/providers/ThemeProvider";
+import { clearUserSessionCache } from "@/components/providers/UserSessionProvider";
+import { useAffirmations } from "@/hooks/useAffirmations";
 import { useAuthUser } from "@/hooks/useAuthUser";
 import { NAV_GROUPS, NAVIGATION_ITEMS } from "@/lib/constants/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -14,6 +17,8 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, profile } = useAuthUser();
+  const { theme, toggleTheme } = useTheme();
+  const { pool: affirmationPool } = useAffirmations();
   const [signingOut, setSigningOut] = useState(false);
 
   const handleSignOut = async () => {
@@ -21,6 +26,7 @@ export function Sidebar() {
     try {
       const supabase = createClient();
       await supabase.auth.signOut();
+      clearUserSessionCache();
       router.push("/login");
       router.refresh();
     } finally {
@@ -101,8 +107,44 @@ export function Sidebar() {
           </nav>
         </div>
 
-        {/* Floating User Pill */}
-        <div className="mt-4 shrink-0">
+        {/* Floating Affirmation, Theme Toggle & User Footer */}
+        <div className="mt-4 shrink-0 space-y-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle dark/light theme"
+            className="flex w-full items-center justify-between rounded-2xl border border-white/80 bg-white/55 px-3.5 py-2 text-xs font-medium text-ink backdrop-blur-md transition-all hover:bg-white/80 cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2">
+              {theme === "dark" ? (
+                <Moon className="h-3.5 w-3.5 text-rose-deep" />
+              ) : (
+                <Sun className="h-3.5 w-3.5 text-rose-deep" />
+              )}
+              <span>{theme === "dark" ? "English Rose Dark" : "Pink Glass Light"}</span>
+            </span>
+            <span
+              className={cn(
+                "flex h-4 w-7 items-center rounded-full p-0.5 transition-colors",
+                theme === "dark" ? "bg-rose justify-end" : "bg-[#e9cbd6] justify-start"
+              )}
+            >
+              <span className="h-3 w-3 rounded-full bg-white shadow-sm" />
+            </span>
+          </button>
+          {affirmationPool.length > 0 && (
+            <Link
+              href="/goals"
+              className="block rounded-2xl border border-white/80 bg-gradient-to-br from-[#ffeef4]/65 to-[#f1eafb]/65 px-3.5 py-2.5 backdrop-blur-md transition-all hover:bg-white/75"
+            >
+              <p className="text-[9px] font-medium tracking-[0.2em] text-rose-deep uppercase">
+                Affirmation
+              </p>
+              <p className="mt-0.5 line-clamp-2 font-display text-xs italic leading-snug text-ink">
+                &ldquo;{affirmationPool[0].text}&rdquo;
+              </p>
+            </Link>
+          )}
           <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/55 px-3 py-2.5 backdrop-blur-md">
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-ink">

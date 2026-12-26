@@ -5,23 +5,20 @@ import Link from "next/link";
 import {
   Calendar,
   Check,
-  CheckCircle2,
-  Circle,
   Code2,
   Compass,
   Droplets,
   GraduationCap,
   Loader2,
-  Plus,
   Sparkles,
 } from "lucide-react";
 import { FocusSessionCard } from "@/components/dashboard/FocusSessionCard";
+import { TodayTimelineCard } from "@/components/dashboard/TodayTimelineCard";
+import { FlipClock } from "@/components/ui/FlipClock";
 import {
-  Badge,
   Button,
   Card,
   CardDescription,
-  CardHeader,
   CardTitle,
   ErrorState,
   Input,
@@ -31,7 +28,10 @@ import {
 import { useAuthUser } from "@/hooks/useAuthUser";
 import { createAttendanceLog } from "@/lib/queries/college";
 import {
+  DASHBOARD_DIRTY_EVENT,
   getDashboardSnapshot,
+  readDashboardCache,
+  writeDashboardCache,
   type DashboardSnapshot,
 } from "@/lib/queries/dashboard";
 import {
@@ -50,6 +50,7 @@ import {
   getTodayIsoDate,
 } from "@/lib/utils/date";
 import { formatShortDate } from "@/lib/utils/habits";
+import { BOTTLE_ML, formatBottles, mlToBottles } from "@/lib/utils/water";
 import type { AttendanceLogRow, TaskRow } from "@/types";
 
 const DEFAULT_FOCUS_WORD = "Clarity";
@@ -73,10 +74,6 @@ export default function DashboardPage() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Quick-add task
-  const [quickTaskTitle, setQuickTaskTitle] = useState("");
-  const [addingTask, setAddingTask] = useState(false);
-
   // Quick attendance subject
   const [selectedCourseId, setSelectedCourseId] = useState("");
 
@@ -84,6 +81,15 @@ export default function DashboardPage() {
   const [editingAnchor, setEditingAnchor] = useState(false);
   const [focusWordDraft, setFocusWordDraft] = useState("");
   const [savingAnchor, setSavingAnchor] = useState(false);
+
+  // Live current time ticking every second for true 3D flip clock
+  const [nowTick, setNowTick] = useState<Date | null>(null);
+  useEffect(() => {
+    const update = () => setNowTick(new Date());
+    update();
+    const id = window.setInterval(update, 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const waterGoalMl = profile?.water_goal_ml ?? 2000;
 
@@ -128,8 +134,22 @@ export default function DashboardPage() {
       return;
     }
 
+    const today = getTodayIsoDate();
+    const cached = readDashboardCache(user.id, today);
+    if (cached) {
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setSnapshot(cached);
+        setLoading(false);
+      });
+      return;
+    }
+
     loadSnapshot().then((res) => {
       if (!active) return;
+      if (res.data) {
+        writeDashboardCache(user.id, today, res.data);
+      }
       setSnapshot(res.data);
       setFetchError(res.error);
       setLoading(false);
@@ -139,6 +159,22 @@ export default function DashboardPage() {
       active = false;
     };
   }, [authLoading, user, loadSnapshot]);
+
+  // Listen for mutations from any other page so Dashboard updates without reload
+  useEffect(() => {
+    const handleDirty = () => {
+      if (!user) return;
+      loadSnapshot().then((res) => {
+        if (res.data) {
+          setSnapshot(res.data);
+          const today = getTodayIsoDate();
+          writeDashboardCache(user.id, today, res.data);
+        }
+      });
+    };
+    window.addEventListener(DASHBOARD_DIRTY_EVENT, handleDirty);
+    return () => window.removeEventListener(DASHBOARD_DIRTY_EVENT, handleDirty);
+  }, [user, loadSnapshot]);
 
   // ---------- ONE-TAP ACTIONS ----------
 
@@ -185,29 +221,24 @@ export default function DashboardPage() {
     }
   };
 
-  const handleQuickAddTask = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user || !quickTaskTitle.trim() || !todayIso) return;
-    setAddingTask(true);
-    try {
-      const supabase = createClient();
-      const res = await createTask(supabase, {
-        user_id: user.id,
-        title: quickTaskTitle.trim(),
-        pillar: "overview",
-        priority: "medium",
-        status: "pending",
-        due_date: todayIso,
-      });
-      if (res.data) {
-        setSnapshot((prev) =>
-          prev ? { ...prev, tasks: [res.data!, ...prev.tasks] } : prev
-        );
-        setQuickTaskTitle("");
-        showToast("Task added");
-      }
-    } finally {
-      setAddingTask(false);
+  // Quick-add timed task on Today's Timeline
+  const handleQuickScheduleTask = async (title: string, dueTime: string) => {
+    if (!user || !todayIso) return;
+    const supabase = createClient();
+    const res = await createTask(supabase, {
+      user_id: user.id,
+      title,
+      pillar: "overview",
+      priority: "medium",
+      status: "pending",
+      due_date: todayIso,
+      due_time: dueTime,
+    });
+    if (res.data) {
+      setSnapshot((prev) =>
+        prev ? { ...prev, tasks: [res.data!, ...prev.tasks] } : prev
+      );
+      showToast(`Scheduled for ${dueTime}`);
     }
   };
 
@@ -247,7 +278,13 @@ export default function DashboardPage() {
         setSnapshot((prev) =>
           prev ? { ...prev, todayWaterMl: prev.todayWaterMl + amountMl } : prev
         );
-        showToast(`+${amountMl} ml logged`);
+        const label =
+          amountMl === BOTTLE_ML
+            ? "+1 bottle logged"
+            : amountMl === BOTTLE_ML / 2
+              ? "+½ bottle logged"
+              : `+${formatBottles(amountMl)} bottles logged`;
+        showToast(label);
       }
     } finally {
       setBusyKey(null);
@@ -355,15 +392,6 @@ export default function DashboardPage() {
     );
   }, [snapshot, todayIso]);
 
-  const activeTasks = useMemo(() => {
-    if (!snapshot) return [];
-    const open = snapshot.tasks.filter((t) => t.status !== "completed");
-    const doneToday = snapshot.tasks.filter(
-      (t) => t.status === "completed" && t.due_date === todayIso
-    );
-    return [...open.slice(0, 6), ...doneToday.slice(0, 2)];
-  }, [snapshot, todayIso]);
-
   const waterPct = snapshot
     ? Math.min(100, Math.round((snapshot.todayWaterMl / waterGoalMl) * 100))
     : 0;
@@ -380,7 +408,7 @@ export default function DashboardPage() {
       : snapshot?.courses[0]?.id ?? "";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* macOS Frosted Toast Feedback */}
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full border border-white/90 bg-white/85 px-4 py-2 text-xs font-medium text-ink shadow-[var(--shadow-elevated)] backdrop-blur-2xl">
@@ -389,50 +417,63 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Hero Glass Banner */}
-      <Card tone="blush" className="relative overflow-hidden p-6 sm:p-8">
-        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <div className="space-y-1.5">
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-medium tracking-[0.22em] text-rose-deep uppercase">
-              <Sparkles className="h-3.5 w-3.5" />
+      {/* Hero Glass Banner — Compact & Balanced */}
+      <Card tone="blush" className="animate-fade-up relative overflow-hidden p-5 sm:px-6 sm:py-5">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="space-y-1">
+            <p className="inline-flex items-center gap-1.5 text-[10px] font-medium tracking-[0.22em] text-rose-deep uppercase">
+              <Sparkles className="h-3 w-3" />
               {todayLabel}
             </p>
-            <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-5xl">
+            <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
               {firstName ? `${greeting}, ${firstName}` : "Becoming Her — 2027"}
             </h1>
-            <p className="max-w-xl text-sm text-ink-muted">
+            <p className="max-w-lg text-xs sm:text-sm text-ink-muted">
               {snapshot?.intention?.affirmation ||
                 profile?.year_theme ||
                 DEFAULT_AFFIRMATION}
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            {editingAnchor ? (
-              <form onSubmit={handleSaveAnchor} className="flex items-center gap-2">
-                <Input
-                  id="hero-focus-word"
-                  placeholder={snapshot?.intention?.focus_word || "Clarity"}
-                  value={focusWordDraft}
-                  onChange={(e) => setFocusWordDraft(e.target.value)}
-                  className="h-9 w-36"
-                />
-                <Button type="submit" size="sm" disabled={savingAnchor}>
-                  {savingAnchor ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save"}
-                </Button>
-              </form>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEditingAnchor(true)}
-                className="rounded-full border border-white/85 bg-white/65 px-4 py-2 text-xs font-medium text-ink backdrop-blur-md transition-all hover:bg-white/90 cursor-pointer"
-              >
-                Focus:{" "}
-                <span className="font-display text-sm italic text-rose-deep">
-                  {snapshot?.intention?.focus_word || DEFAULT_FOCUS_WORD}
-                </span>
-              </button>
-            )}
+          <div className="flex flex-col items-start gap-2 md:items-end">
+            <FlipClock
+              left={
+                nowTick
+                  ? String(((nowTick.getHours() + 11) % 12) + 1).padStart(2, "0")
+                  : "--"
+              }
+              right={nowTick ? String(nowTick.getMinutes()).padStart(2, "0") : "--"}
+              seconds={nowTick ? String(nowTick.getSeconds()).padStart(2, "0") : "--"}
+              suffix={nowTick ? (nowTick.getHours() >= 12 ? "PM" : "AM") : ""}
+              size="sm"
+            />
+            <div className="flex items-center gap-2">
+              {editingAnchor ? (
+                <form onSubmit={handleSaveAnchor} className="flex items-center gap-2">
+                  <Input
+                    id="hero-focus-word"
+                    placeholder={snapshot?.intention?.focus_word || "Clarity"}
+                    value={focusWordDraft}
+                    onChange={(e) => setFocusWordDraft(e.target.value)}
+                    className="h-9 w-36"
+                  />
+                  <Button type="submit" size="sm" disabled={savingAnchor}>
+                    {savingAnchor ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save"}
+                  </Button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEditingAnchor(true)}
+                  className="rounded-full border border-white/85 bg-white/65 px-4 py-2 text-xs font-medium text-ink backdrop-blur-md transition-all hover:bg-white/90 cursor-pointer"
+                >
+                  Focus:{" "}
+                  <span className="font-display text-sm italic text-rose-deep">
+                    {snapshot?.intention?.focus_word || DEFAULT_FOCUS_WORD}
+                  </span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </Card>
@@ -448,7 +489,7 @@ export default function DashboardPage() {
       ) : (
         <>
           {/* Row 0: Focus Timer + Session Mini To-Do (Synced to Tasks!) */}
-          <section aria-label="Focus Session">
+          <section aria-label="Focus Session" className="animate-fade-up" style={{ animationDelay: "60ms" }}>
             <FocusSessionCard
               sessionTasks={sessionTasks}
               busyKey={busyKey}
@@ -457,105 +498,29 @@ export default function DashboardPage() {
             />
           </section>
 
-          {/* Row 1: One-Tap Control Grid (Habits + Water + Quick Attendance) */}
-          <section className="grid gap-5 lg:grid-cols-12">
-            {/* One-Tap Daily Planner */}
-            <Card tone="surface" className="lg:col-span-7 flex flex-col gap-4">
-              <CardHeader className="mb-0">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle>Daily Planner</CardTitle>
-                    <CardDescription>
-                      Type and press Enter to add — tap any circle to finish.
-                    </CardDescription>
-                  </div>
-                  <Link
-                    href="/planner"
-                    className="text-xs font-medium text-rose-deep hover:underline underline-offset-4"
-                  >
-                    Full Planner
-                  </Link>
-                </div>
-              </CardHeader>
-
-              <form onSubmit={handleQuickAddTask} className="flex gap-2">
-                <div className="flex-1">
-                  <Input
-                    id="dash-quick-task"
-                    placeholder="Add a quick task for today..."
-                    value={quickTaskTitle}
-                    onChange={(e) => setQuickTaskTitle(e.target.value)}
-                    disabled={addingTask}
-                  />
-                </div>
-                <Button type="submit" size="md" disabled={addingTask || !quickTaskTitle.trim()}>
-                  {addingTask ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Plus className="h-4 w-4" />
-                  )}
-                </Button>
-              </form>
-
-              {activeTasks.length === 0 ? (
-                <p className="rounded-2xl border border-white/70 bg-white/40 px-4 py-6 text-center text-sm text-ink-muted">
-                  Clear slate today — add your first task above.
-                </p>
-              ) : (
-                <ul className="space-y-1.5">
-                  {activeTasks.map((task) => {
-                    const done = task.status === "completed";
-                    return (
-                      <li
-                        key={task.id}
-                        className="flex items-center justify-between gap-3 rounded-2xl border border-white/70 bg-white/45 px-3.5 py-2.5 transition-colors hover:bg-white/70"
-                      >
-                        <button
-                          type="button"
-                          disabled={busyKey === `task-${task.id}`}
-                          onClick={() => handleToggleTask(task)}
-                          className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
-                        >
-                          {done ? (
-                            <CheckCircle2 className="h-5 w-5 shrink-0 text-sage" />
-                          ) : (
-                            <Circle className="h-5 w-5 shrink-0 text-rose/60 hover:text-rose-deep" />
-                          )}
-                          <span
-                            className={cn(
-                              "truncate text-sm font-medium text-ink",
-                              done && "line-through text-ink-subtle"
-                            )}
-                          >
-                            {task.title}
-                          </span>
-                        </button>
-                        <Badge
-                          tone={
-                            task.priority === "high"
-                              ? "rose"
-                              : task.priority === "medium"
-                                ? "champagne"
-                                : "neutral"
-                          }
-                        >
-                          {task.priority}
-                        </Badge>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </Card>
+          {/* Row 1: Google Calendar-Style Day Timeline + Water + Quick Attendance */}
+          <section className="animate-fade-up grid gap-4 lg:grid-cols-12" style={{ animationDelay: "120ms" }}>
+            <div className="lg:col-span-7">
+              <TodayTimelineCard
+                todayIso={todayIso}
+                tasks={snapshot?.tasks ?? []}
+                events={snapshot?.todayEvents ?? []}
+                timetable={snapshot?.todayTimetable ?? []}
+                courses={snapshot?.courses ?? []}
+                busyKey={busyKey}
+                onQuickScheduleTask={handleQuickScheduleTask}
+                onToggleTask={handleToggleTask}
+              />
+            </div>
 
             {/* Right Column: One-Tap Water + One-Tap Attendance */}
-            <div className="space-y-5 lg:col-span-5">
-              {/* One-Tap Water Intake */}
-              <Card tone="lavender" className="space-y-3.5">
+            <div className="flex flex-col gap-4 lg:col-span-5">
+              {/* One-Tap Bottle Water Intake */}
+              <Card tone="lavender" className="space-y-3 p-5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Droplets className="h-4 w-4 text-rose-deep" />
-                    <CardTitle className="text-lg">Hydration</CardTitle>
+                    <CardTitle className="text-lg">Water Bottles</CardTitle>
                   </div>
                   <Link
                     href="/wellness"
@@ -567,40 +532,73 @@ export default function DashboardPage() {
 
                 <div className="flex items-baseline justify-between">
                   <p className="font-display text-3xl font-semibold text-ink">
-                    {snapshot?.todayWaterMl ?? 0}{" "}
+                    {formatBottles(snapshot?.todayWaterMl ?? 0)}{" "}
                     <span className="text-sm font-normal text-ink-muted">
-                      / {waterGoalMl} ml
+                      / {formatBottles(waterGoalMl)} bottles
                     </span>
                   </p>
-                  <span className="text-xs font-medium text-rose-deep">
+                  <span className="rounded-full border border-white/80 bg-white/60 px-2.5 py-0.5 text-xs font-medium text-rose-deep">
                     {waterPct}%
                   </span>
                 </div>
 
-                <div className="h-2 w-full overflow-hidden rounded-full bg-white/65">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#e598b0] to-[#c484c8] transition-all duration-500"
-                    style={{ width: `${waterPct}%` }}
-                  />
+                {/* Clickable Visual Water Bottles */}
+                <div className="flex flex-wrap gap-2">
+                  {Array.from(
+                    { length: Math.min(8, Math.max(1, Math.ceil(mlToBottles(waterGoalMl)))) },
+                    (_, i) => {
+                      const filled = mlToBottles(snapshot?.todayWaterMl ?? 0) >= i + 1;
+                      const halfFilled =
+                        !filled &&
+                        mlToBottles(snapshot?.todayWaterMl ?? 0) >= i + 0.5;
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          title="Tap to log +1 bottle"
+                          disabled={busyKey !== null}
+                          onClick={() => handleQuickWater(BOTTLE_ML)}
+                          className={cn(
+                            "relative flex h-12 w-8 items-end overflow-hidden rounded-xl border transition-all duration-300 hover:-translate-y-0.5 active:scale-95 cursor-pointer",
+                            filled
+                              ? "border-white bg-white/60 shadow-[0_6px_14px_-6px_rgba(190,90,122,0.5)]"
+                              : "border-white/80 bg-white/35 hover:bg-white/60"
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "w-full rounded-b-[10px] bg-gradient-to-t from-[#d97c98] via-[#e49ab5] to-[#c7a8e4] transition-all duration-500",
+                              filled ? "progress-shimmer h-full" : halfFilled ? "progress-shimmer h-1/2" : "h-0"
+                            )}
+                          />
+                        </button>
+                      );
+                    }
+                  )}
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
-                  {[250, 350, 500].map((ml) => (
-                    <Button
-                      key={ml}
-                      size="sm"
-                      variant="secondary"
-                      disabled={busyKey === `water-${ml}`}
-                      onClick={() => handleQuickWater(ml)}
-                    >
-                      +{ml} ml
-                    </Button>
-                  ))}
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busyKey === `water-${BOTTLE_ML / 2}`}
+                    onClick={() => handleQuickWater(BOTTLE_ML / 2)}
+                  >
+                    + ½ Bottle
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={busyKey === `water-${BOTTLE_ML}`}
+                    onClick={() => handleQuickWater(BOTTLE_ML)}
+                  >
+                    + 1 Bottle
+                  </Button>
                 </div>
               </Card>
 
               {/* One-Tap Class Attendance */}
-              <Card tone="champagne" className="space-y-3.5">
+              <Card tone="champagne" className="flex-1 space-y-3 p-5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <GraduationCap className="h-4 w-4 text-rose-deep" />
@@ -668,8 +666,8 @@ export default function DashboardPage() {
           </section>
 
           {/* Row 2: One-Tap Habits Pill Grid */}
-          <section>
-            <Card tone="surface" className="space-y-4">
+          <section className="animate-fade-up" style={{ animationDelay: "180ms" }}>
+            <Card tone="surface" className="space-y-3 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle>Today&apos;s Habits</CardTitle>
@@ -708,9 +706,9 @@ export default function DashboardPage() {
                         disabled={busyKey === `habit-${habit.id}`}
                         onClick={() => handleToggleHabit(habit.id)}
                         className={cn(
-                          "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200 active:scale-95 cursor-pointer",
+                          "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 cursor-pointer",
                           done
-                            ? "border-white bg-rose text-white shadow-[0_8px_18px_-8px_rgba(190,90,122,0.55)]"
+                            ? "animate-pop border-white bg-gradient-to-r from-[#e286a2] to-[#be8cd8] text-white shadow-[0_8px_18px_-8px_rgba(190,90,122,0.55)]"
                             : "border-white/85 bg-white/60 text-ink hover:bg-white/90"
                         )}
                       >
@@ -734,7 +732,7 @@ export default function DashboardPage() {
           </section>
 
           {/* Row 3: Goals, DSA Snapshot & Upcoming */}
-          <section className="grid gap-5 lg:grid-cols-12">
+          <section className="animate-fade-up grid gap-4 lg:grid-cols-12" style={{ animationDelay: "240ms" }}>
             <Link href="/goals" className="group block lg:col-span-3">
               <Card hoverable tone="surface" className="h-full space-y-2">
                 <div className="flex items-center justify-between">

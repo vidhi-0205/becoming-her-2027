@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Pause, Play, RotateCcw, Timer } from "lucide-react";
+import { useFocusTimer } from "@/components/providers/FocusTimerProvider";
 import {
   Button,
   Card,
@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui";
+import { FlipClock } from "@/components/ui/FlipClock";
 
 const PRESETS = [
   { label: "15m", seconds: 15 * 60 },
@@ -19,41 +20,18 @@ const PRESETS = [
 ];
 
 export function FocusTimer() {
-  const [totalSeconds, setTotalSeconds] = useState(25 * 60);
-  const [remaining, setRemaining] = useState(25 * 60);
-  const [running, setRunning] = useState(false);
-
-  useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => {
-      setRemaining((prev) => {
-        if (prev <= 1) {
-          setRunning(false);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [running]);
+  const {
+    totalSeconds,
+    remaining,
+    running,
+    progress,
+    toggleRunning,
+    reset,
+    selectPreset,
+  } = useFocusTimer();
 
   const mins = String(Math.floor(remaining / 60)).padStart(2, "0");
   const secs = String(remaining % 60).padStart(2, "0");
-  const progress =
-    totalSeconds > 0
-      ? Math.round(((totalSeconds - remaining) / totalSeconds) * 100)
-      : 0;
-
-  const selectPreset = (seconds: number) => {
-    setRunning(false);
-    setTotalSeconds(seconds);
-    setRemaining(seconds);
-  };
-
-  const handleReset = () => {
-    setRunning(false);
-    setRemaining(totalSeconds);
-  };
 
   return (
     <Card tone="lavender" className="space-y-4">
@@ -63,16 +41,20 @@ export function FocusTimer() {
           <CardTitle>Focus Timer</CardTitle>
         </div>
         <CardDescription>
-          Quiet deep-work sessions without distractions.
+          Synced live with your Dashboard focus session.
         </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-4">
-        <div className="text-center">
-          <p className="font-mono text-5xl font-medium tracking-tight text-ink tabular-nums">
-            {mins}:{secs}
-          </p>
-          <p className="mt-1 text-xs text-ink-muted">
+        <div className="flex flex-col items-center">
+          <FlipClock
+            left={mins}
+            right={secs}
+            leftLabel="Min"
+            rightLabel="Sec"
+            size="md"
+          />
+          <p className="mt-2 text-xs text-ink-muted">
             {remaining === 0
               ? "Session complete — take a gentle breath."
               : running
@@ -83,7 +65,7 @@ export function FocusTimer() {
 
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface/80">
           <div
-            className="h-full rounded-full bg-rose transition-all duration-500"
+            className="h-full rounded-full bg-gradient-to-r from-[#e598b0] to-[#b89fd8] transition-all duration-500"
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -94,10 +76,10 @@ export function FocusTimer() {
               key={p.label}
               type="button"
               onClick={() => selectPreset(p.seconds)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+              className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                 totalSeconds === p.seconds
-                  ? "bg-surface text-ink shadow-[var(--shadow-card)]"
-                  : "text-ink-muted hover:bg-surface/60"
+                  ? "bg-white text-ink shadow-[var(--shadow-card)]"
+                  : "text-ink-muted hover:bg-white/60"
               }`}
             >
               {p.label}
@@ -106,13 +88,7 @@ export function FocusTimer() {
         </div>
 
         <div className="flex items-center justify-center gap-2">
-          <Button
-            size="sm"
-            onClick={() => {
-              if (remaining === 0) setRemaining(totalSeconds);
-              setRunning((prev) => !prev);
-            }}
-          >
+          <Button size="sm" onClick={toggleRunning}>
             {running ? (
               <>
                 <Pause className="h-3.5 w-3.5" />
@@ -125,7 +101,7 @@ export function FocusTimer() {
               </>
             )}
           </Button>
-          <Button variant="outline" size="sm" onClick={handleReset}>
+          <Button variant="outline" size="sm" onClick={reset}>
             <RotateCcw className="h-3.5 w-3.5" />
             <span>Reset</span>
           </Button>
