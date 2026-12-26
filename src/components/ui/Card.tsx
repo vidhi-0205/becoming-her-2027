@@ -27,7 +27,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-[28px] border border-white/85 p-6 backdrop-blur-2xl backdrop-saturate-[1.65] shadow-[var(--shadow-card)] transition-all duration-300 ease-out",
+        "min-w-0 rounded-[24px] sm:rounded-[28px] border border-white/85 p-4 sm:p-6 backdrop-blur-2xl backdrop-saturate-[1.65] shadow-[var(--shadow-card)] transition-all duration-300 ease-out",
         toneClasses[tone],
         hoverable &&
           "hover:-translate-y-1 hover:border-white hover:shadow-[var(--shadow-soft)]",

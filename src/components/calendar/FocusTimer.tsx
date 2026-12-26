@@ -34,7 +34,7 @@ export function FocusTimer() {
   const secs = String(remaining % 60).padStart(2, "0");
 
   return (
-    <Card tone="lavender" className="space-y-4">
+    <Card tone="lavender" className="min-w-0 overflow-hidden space-y-4">
       <CardHeader className="mb-0">
         <div className="flex items-center gap-2">
           <Timer className="h-4 w-4 text-rose-deep" strokeWidth={1.75} />
@@ -70,7 +70,7 @@ export function FocusTimer() {
           />
         </div>
 
-        <div className="flex justify-center gap-1.5">
+        <div className="flex flex-wrap justify-center gap-1.5">
           {PRESETS.map((p) => (
             <button
               key={p.label}
@@ -87,7 +87,7 @@ export function FocusTimer() {
           ))}
         </div>
 
-        <div className="flex items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <Button size="sm" onClick={toggleRunning}>
             {running ? (
               <>

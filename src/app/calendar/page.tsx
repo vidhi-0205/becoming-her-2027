@@ -423,9 +423,9 @@ export default function CalendarPage() {
   const renderItemRow = (item: UnifiedCalendarItem) => (
     <div
       key={item.id}
-      className="flex items-start justify-between gap-2 rounded-xl border border-border bg-cream/60 p-3"
+      className="flex min-w-0 w-full items-start justify-between gap-2 overflow-hidden rounded-xl border border-border bg-cream/60 p-2.5 sm:p-3"
     >
-      <div className="min-w-0 space-y-1">
+      <div className="min-w-0 flex-1 space-y-1">
         <Link
           href={item.href}
           className={cn(
@@ -435,11 +435,11 @@ export default function CalendarPage() {
         >
           {item.title}
         </Link>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-subtle">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs text-ink-subtle">
           <Badge tone={SOURCE_BADGE_TONE[item.source]} className="capitalize">
             {item.badgeLabel}
           </Badge>
-          {item.timeLabel && <span>{item.timeLabel}</span>}
+          {item.timeLabel && <span className="truncate">{item.timeLabel}</span>}
         </div>
       </div>
 
@@ -468,7 +468,7 @@ export default function CalendarPage() {
   );
 
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 w-full space-y-6 sm:space-y-8">
       <PageHeader
         eyebrow="Workspace"
         title="Calendar & Productivity"
@@ -500,7 +500,7 @@ export default function CalendarPage() {
       />
 
       {showEventForm && (
-        <Card tone="champagne">
+        <Card tone="champagne" className="overflow-hidden">
           <CardHeader>
             <CardTitle>
               {editingEvent ? "Edit Calendar Event" : "Create Calendar Event"}
@@ -558,11 +558,12 @@ export default function CalendarPage() {
                 </Select>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
                 <Input
                   id="ev-date"
                   type="date"
                   label="Date"
+                  className="min-w-0 w-full"
                   value={evDate || todayIso}
                   onChange={(e) => setEvDate(e.target.value)}
                 />
@@ -570,6 +571,7 @@ export default function CalendarPage() {
                   id="ev-start"
                   type="time"
                   label="Start Time"
+                  className="min-w-0 w-full"
                   value={evStartTime}
                   onChange={(e) => setEvStartTime(e.target.value)}
                   disabled={evAllDay}
@@ -578,6 +580,7 @@ export default function CalendarPage() {
                   id="ev-end"
                   type="time"
                   label="End Time"
+                  className="min-w-0 w-full"
                   value={evEndTime}
                   onChange={(e) => setEvEndTime(e.target.value)}
                   disabled={evAllDay}
@@ -644,8 +647,8 @@ export default function CalendarPage() {
       ) : (
         <>
           {/* View Tabs + Period Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-            <div className="flex flex-wrap gap-2">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+            <div className="flex flex-wrap gap-1.5 sm:gap-2">
               {(
                 [
                   { id: "month", label: "Month" },
@@ -659,7 +662,7 @@ export default function CalendarPage() {
                   type="button"
                   onClick={() => setView(tab.id)}
                   className={cn(
-                    "rounded-xl px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer",
+                    "rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer",
                     view === tab.id
                       ? "bg-blush/80 text-ink shadow-[var(--shadow-card)]"
                       : "text-ink-muted hover:bg-champagne/50 hover:text-ink"
@@ -671,35 +674,40 @@ export default function CalendarPage() {
             </div>
 
             {view !== "reset" && cursorDate && (
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => shiftPeriod(-1)}
-                  aria-label="Previous"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <span className="min-w-[130px] text-center font-display text-lg font-semibold text-ink">
-                  {view === "month"
-                    ? formatMonthYear(
-                        cursorDate.getFullYear(),
-                        cursorDate.getMonth()
-                      )
-                    : formatShortDate(cursorIso)}
-                </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => shiftPeriod(1)}
-                  aria-label="Next"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
+              <div className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-1.5 sm:gap-2 min-w-0">
+                <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => shiftPeriod(-1)}
+                    aria-label="Previous"
+                    className="shrink-0"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <span className="min-w-0 sm:min-w-[130px] truncate text-center font-display text-base sm:text-lg font-semibold text-ink">
+                    {view === "month"
+                      ? formatMonthYear(
+                          cursorDate.getFullYear(),
+                          cursorDate.getMonth()
+                        )
+                      : formatShortDate(cursorIso)}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => shiftPeriod(1)}
+                    aria-label="Next"
+                    className="shrink-0"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => setCursorOverride(null)}
+                  className="shrink-0"
                 >
                   Today
                 </Button>
@@ -718,9 +726,9 @@ export default function CalendarPage() {
               }
             />
           ) : (
-            <div className="grid gap-6 xl:grid-cols-12">
+            <div className="grid min-w-0 gap-5 sm:gap-6 xl:grid-cols-12">
               {/* Main Calendar Column */}
-              <div className="space-y-4 xl:col-span-8">
+              <div className="min-w-0 space-y-4 xl:col-span-8">
                 {/* Category Filter Pills */}
                 <div className="flex flex-wrap gap-1.5">
                   {SOURCE_FILTERS.map((f) => (
@@ -737,14 +745,17 @@ export default function CalendarPage() {
 
                 {/* MONTH VIEW — Airy Color-Coded Apple-Style Glass Grid */}
                 {view === "month" && cursorDate && (
-                  <div className="space-y-4">
-                    <Card tone="surface" className="overflow-hidden p-2 sm:p-5">
-                      <div className="grid grid-cols-7 gap-1 sm:gap-1.5 pb-2.5 text-center text-[10px] font-semibold tracking-[0.12em] sm:tracking-[0.16em] text-ink-subtle uppercase">
+                  <div className="min-w-0 space-y-4">
+                    <Card tone="surface" className="min-w-0 overflow-hidden p-2 sm:p-5">
+                      <div className="grid grid-cols-7 gap-0.5 sm:gap-1.5 pb-2 text-center text-[10px] font-semibold tracking-[0.08em] sm:tracking-[0.16em] text-ink-subtle uppercase">
                         {WEEKDAY_HEADERS.map((d) => (
-                          <div key={d}>{d.slice(0, 2)}<span className="hidden sm:inline">{d.slice(2)}</span></div>
+                          <div key={d} className="min-w-0 truncate">
+                            {d.slice(0, 2)}
+                            <span className="hidden sm:inline">{d.slice(2)}</span>
+                          </div>
                         ))}
                       </div>
-                      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                      <div className="grid grid-cols-7 gap-0.5 sm:gap-1.5">
                         {monthCells.map((cellIso) => {
                           const cellDate = parseIsoDate(cellIso);
                           const inMonth =
@@ -759,7 +770,7 @@ export default function CalendarPage() {
                               type="button"
                               onClick={() => setCursorOverride(cellIso)}
                               className={cn(
-                                "group flex h-[64px] sm:h-[86px] min-w-0 flex-col justify-between overflow-hidden rounded-xl sm:rounded-2xl border p-1 sm:p-2 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md cursor-pointer",
+                                "group flex h-[56px] sm:h-[86px] w-full min-w-0 flex-col items-center sm:items-stretch justify-between overflow-hidden rounded-xl sm:rounded-2xl border p-1 sm:p-2 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md cursor-pointer",
                                 inMonth
                                   ? "border-white/75 bg-white/45 hover:bg-white/75"
                                   : "border-transparent bg-transparent opacity-40 hover:opacity-70",
@@ -769,10 +780,10 @@ export default function CalendarPage() {
                                   "ring-2 ring-rose/45 border-white shadow-[var(--shadow-card)]"
                               )}
                             >
-                              <div className="flex w-full items-center justify-between">
+                              <div className="flex w-full items-center justify-center sm:justify-between">
                                 <span
                                   className={cn(
-                                    "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium",
+                                    "inline-flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-full text-[11px] sm:text-xs font-medium",
                                     isToday
                                       ? "bg-rose text-white font-semibold shadow-sm"
                                       : "text-ink"
@@ -781,7 +792,7 @@ export default function CalendarPage() {
                                   {cellDate.getDate()}
                                 </span>
                                 {cellItems.length > 0 && (
-                                  <span className="rounded-full bg-white/75 px-1.5 py-0.5 text-[9px] font-semibold text-rose-deep">
+                                  <span className="hidden sm:inline-flex rounded-full bg-white/75 px-1.5 py-0.5 text-[9px] font-semibold text-rose-deep">
                                     {cellItems.length}
                                   </span>
                                 )}
@@ -789,7 +800,7 @@ export default function CalendarPage() {
 
                               {/* Clean Color-Coded Dots (zero overflow even with 10+ events!) */}
                               {cellItems.length > 0 && (
-                                <div className="w-full space-y-1">
+                                <div className="w-full min-w-0 space-y-1">
                                   <p
                                     className={cn(
                                       "hidden sm:block truncate rounded-md px-1.5 py-0.5 text-[9.5px] font-medium leading-tight",
@@ -798,19 +809,29 @@ export default function CalendarPage() {
                                   >
                                     {cellItems[0].title}
                                   </p>
-                                  <div className="flex flex-wrap items-center gap-1 px-0.5">
-                                    {cellItems.slice(0, 6).map((item) => (
+                                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-0.5 sm:gap-1 px-0.5">
+                                    {cellItems.slice(0, 4).map((item) => (
                                       <span
                                         key={item.id}
                                         title={item.title}
                                         className={cn(
-                                          "h-1.5 w-1.5 rounded-full",
+                                          "h-1.5 w-1.5 shrink-0 rounded-full",
+                                          SOURCE_DOT_COLOR[item.source]
+                                        )}
+                                      />
+                                    ))}
+                                    {cellItems.slice(4, 6).map((item) => (
+                                      <span
+                                        key={item.id}
+                                        title={item.title}
+                                        className={cn(
+                                          "hidden sm:inline-block h-1.5 w-1.5 shrink-0 rounded-full",
                                           SOURCE_DOT_COLOR[item.source]
                                         )}
                                       />
                                     ))}
                                     {cellItems.length > 6 && (
-                                      <span className="text-[8px] font-semibold text-ink-subtle">
+                                      <span className="hidden sm:inline text-[8px] font-semibold text-ink-subtle">
                                         +{cellItems.length - 6}
                                       </span>
                                     )}
@@ -823,7 +844,7 @@ export default function CalendarPage() {
                       </div>
 
                       {/* Subtle Color Legend */}
-                      <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-white/65 pt-3 text-[11px] text-ink-muted">
+                      <div className="mt-3 sm:mt-4 flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-4 gap-y-1.5 border-t border-white/65 pt-3 text-[10px] sm:text-[11px] text-ink-muted">
                         {(
                           [
                             ["class", "Class"],
@@ -849,17 +870,17 @@ export default function CalendarPage() {
                     </Card>
 
                     {/* Selected Day Drawer Card (no losing your place in the month!) */}
-                    <Card tone="blush" className="animate-fade-up p-5 space-y-3">
+                    <Card tone="blush" className="min-w-0 overflow-hidden animate-fade-up p-3.5 sm:p-5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-[10px] font-medium tracking-[0.2em] text-rose-deep uppercase">
                             Selected Day
                           </p>
-                          <h3 className="font-display text-2xl font-semibold text-ink">
+                          <h3 className="font-display text-xl sm:text-2xl font-semibold text-ink">
                             {formatShortDate(cursorIso)}
                           </h3>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <Button
                             size="sm"
                             variant="outline"
@@ -885,7 +906,7 @@ export default function CalendarPage() {
                           Open, peaceful day — nothing scheduled yet.
                         </p>
                       ) : (
-                        <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
                           {(itemsByDate.get(cursorIso) ?? []).map(renderItemRow)}
                         </div>
                       )}
@@ -895,7 +916,7 @@ export default function CalendarPage() {
 
                 {/* WEEK VIEW */}
                 {view === "week" && (
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {weekDates.map((dayIso) => {
                       const dayItems = itemsByDate.get(dayIso) ?? [];
                       const isToday = dayIso === todayIso;
@@ -903,21 +924,21 @@ export default function CalendarPage() {
                         <Card
                           key={dayIso}
                           tone={isToday ? "blush" : "surface"}
-                          className="p-4 space-y-2.5"
+                          className="min-w-0 overflow-hidden p-3.5 sm:p-4 space-y-2.5"
                         >
-                          <div className="flex items-center justify-between border-b border-border/70 pb-1.5">
-                            <span className="font-display text-lg font-semibold text-ink">
+                          <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-1.5">
+                            <span className="min-w-0 truncate font-display text-base sm:text-lg font-semibold text-ink">
                               {formatShortDayLabel(dayIso)} ·{" "}
                               {formatShortDate(dayIso)}
                             </span>
-                            {isToday && <Badge tone="rose">Today</Badge>}
+                            {isToday && <Badge tone="rose" className="shrink-0">Today</Badge>}
                           </div>
                           {dayItems.length === 0 ? (
                             <p className="text-xs text-ink-subtle">
                               Open day
                             </p>
                           ) : (
-                            <div className="space-y-2">
+                            <div className="min-w-0 space-y-2">
                               {dayItems.map(renderItemRow)}
                             </div>
                           )}
@@ -929,14 +950,14 @@ export default function CalendarPage() {
 
                 {/* DAY VIEW */}
                 {view === "day" && (
-                  <Card tone="surface" className="space-y-4">
+                  <Card tone="surface" className="min-w-0 overflow-hidden space-y-4">
                     <CardHeader className="mb-0">
                       <CardTitle>{formatShortDate(cursorIso)}</CardTitle>
                       <CardDescription>
                         All scheduled items across your Life OS for this date.
                       </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-2.5">
+                    <CardContent className="min-w-0 space-y-2.5">
                       {(itemsByDate.get(cursorIso) ?? []).length === 0 ? (
                         <EmptyState
                           title="Quiet day ahead"
@@ -963,10 +984,10 @@ export default function CalendarPage() {
               </div>
 
               {/* Side Column: Focus Timer & Upcoming Deadlines */}
-              <div className="space-y-6 xl:col-span-4">
+              <div className="min-w-0 space-y-5 sm:space-y-6 xl:col-span-4">
                 <FocusTimer />
 
-                <Card tone="surface">
+                <Card tone="surface" className="min-w-0 overflow-hidden">
                   <CardHeader>
                     <CardTitle>Upcoming Deadlines</CardTitle>
                     <CardDescription>
@@ -983,13 +1004,13 @@ export default function CalendarPage() {
                         <Link
                           key={item.id}
                           href={item.href}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-border bg-cream/50 px-3 py-2.5 transition-colors hover:bg-champagne/40"
+                          className="flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-xl border border-border bg-cream/50 px-3 py-2.5 transition-colors hover:bg-champagne/40"
                         >
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium text-ink">
                               {item.title}
                             </p>
-                            <p className="text-xs text-ink-subtle">
+                            <p className="truncate text-xs text-ink-subtle">
                               {formatShortDate(item.dateIso)}
                               {item.timeLabel ? ` · ${item.timeLabel}` : ""}
                             </p>

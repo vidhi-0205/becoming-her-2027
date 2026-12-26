@@ -103,10 +103,10 @@ export function SundayResetSection({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-6 lg:grid-cols-12">
+    <div className="min-w-0 space-y-5 sm:space-y-6">
+      <div className="grid min-w-0 gap-5 sm:gap-6 lg:grid-cols-12">
         {/* Completed Tasks This Week */}
-        <Card tone="surface" className="lg:col-span-6">
+        <Card tone="surface" className="min-w-0 overflow-hidden lg:col-span-6">
           <CardHeader>
             <CardTitle>Completed This Week ({completedThisWeek.length})</CardTitle>
             <CardDescription>
@@ -123,10 +123,10 @@ export function SundayResetSection({
                 {completedThisWeek.slice(0, 8).map((t) => (
                   <li
                     key={t.id}
-                    className="flex items-center gap-2.5 text-sm text-ink"
+                    className="flex min-w-0 items-center gap-2.5 text-sm text-ink"
                   >
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-sage" />
-                    <span className="truncate">{t.title}</span>
+                    <span className="min-w-0 flex-1 truncate">{t.title}</span>
                   </li>
                 ))}
               </ul>
@@ -135,7 +135,7 @@ export function SundayResetSection({
         </Card>
 
         {/* Upcoming Priorities */}
-        <Card tone="champagne" className="lg:col-span-6">
+        <Card tone="champagne" className="min-w-0 overflow-hidden lg:col-span-6">
           <CardHeader>
             <CardTitle>Upcoming Priorities</CardTitle>
             <CardDescription>
@@ -152,12 +152,12 @@ export function SundayResetSection({
                 {upcomingPriorities.map((t) => (
                   <li
                     key={t.id}
-                    className="flex items-center justify-between gap-2 text-sm"
+                    className="flex min-w-0 items-center justify-between gap-2 text-sm"
                   >
-                    <span className="truncate font-medium text-ink">
+                    <span className="min-w-0 flex-1 truncate font-medium text-ink">
                       {t.title}
                     </span>
-                    <Badge tone={t.priority === "high" ? "rose" : "neutral"}>
+                    <Badge tone={t.priority === "high" ? "rose" : "neutral"} className="shrink-0">
                       {t.due_date ? formatShortDate(t.due_date) : t.priority}
                     </Badge>
                   </li>
@@ -169,7 +169,7 @@ export function SundayResetSection({
       </div>
 
       {/* Reset Reflection & Next Week Plan Form */}
-      <Card tone="blush">
+      <Card tone="blush" className="min-w-0 overflow-hidden">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -227,7 +227,7 @@ export function SundayResetSection({
       </Card>
 
       {pastResets.length > 0 && (
-        <Card tone="surface">
+        <Card tone="surface" className="min-w-0 overflow-hidden">
           <CardHeader>
             <CardTitle>Past Sunday Resets</CardTitle>
           </CardHeader>
