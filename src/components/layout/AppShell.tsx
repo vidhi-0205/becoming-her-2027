@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { FocusTimerProvider } from "@/components/providers/FocusTimerProvider";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { UserSessionProvider } from "@/components/providers/UserSessionProvider";
+import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { AffirmationBanner } from "./AffirmationBanner";
 import { MobileNav } from "./MobileNav";
 import { Sidebar } from "./Sidebar";
@@ -39,6 +40,7 @@ export function AppShell({ children }: AppShellProps) {
               </main>
             </div>
           </div>
+          <InstallPrompt />
         </FocusTimerProvider>
       </UserSessionProvider>
     </ThemeProvider>
