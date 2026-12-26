@@ -13,11 +13,19 @@ const sizeClasses: Record<
   NonNullable<FlipDigitCardProps["size"]>,
   { card: string; text: string; hinge: string }
 > = {
-  sm: { card: "h-12 w-12 rounded-xl", text: "text-xl", hinge: "h-1.5 w-1" },
-  md: { card: "h-16 w-16 rounded-2xl", text: "text-3xl", hinge: "h-2 w-1" },
+  sm: {
+    card: "h-10 w-10 sm:h-12 sm:w-12 rounded-xl",
+    text: "text-lg sm:text-xl",
+    hinge: "h-1.5 w-1",
+  },
+  md: {
+    card: "h-14 w-14 sm:h-16 sm:w-16 rounded-2xl",
+    text: "text-2xl sm:text-3xl",
+    hinge: "h-2 w-1",
+  },
   lg: {
-    card: "h-20 w-20 sm:h-24 sm:w-24 rounded-2xl",
-    text: "text-4xl sm:text-5xl",
+    card: "h-16 w-16 sm:h-24 sm:w-24 rounded-2xl",
+    text: "text-3xl sm:text-5xl",
     hinge: "h-2.5 w-1.5",
   },
 };
@@ -161,7 +169,7 @@ export function FlipClock({
   suffix,
 }: FlipClockProps) {
   return (
-    <div className="inline-flex items-center gap-1.5 sm:gap-2">
+    <div className="inline-flex max-w-full flex-nowrap items-center gap-1 sm:gap-2">
       <FlipDigitCard value={left} label={leftLabel} size={size} />
       <div
         className={cn("flex flex-col gap-1.5", leftLabel && "pb-4")}

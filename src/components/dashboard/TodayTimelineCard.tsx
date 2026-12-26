@@ -210,7 +210,7 @@ export function TodayTimelineCard({
       : null;
 
   return (
-    <Card tone="surface" className="flex h-full flex-col gap-3 p-5">
+    <Card tone="surface" className="flex h-full min-w-0 flex-col gap-3 overflow-hidden p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Clock className="h-4 w-4 text-rose-deep" strokeWidth={1.75} />
@@ -231,7 +231,7 @@ export function TodayTimelineCard({
 
       {/* Quick Time-Block Input */}
       <form onSubmit={handleAdd} className="flex flex-wrap gap-2 sm:flex-nowrap">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-44">
           <Input
             id="timeline-quick-title"
             placeholder="Schedule something on today's timeline..."
@@ -241,32 +241,34 @@ export function TodayTimelineCard({
             className="h-9"
           />
         </div>
-        <Input
-          id="timeline-quick-time"
-          type="time"
-          value={timeDraft}
-          onChange={(e) => setTimeDraft(e.target.value)}
-          disabled={adding}
-          className="h-9 w-28"
-        />
-        <Button
-          type="submit"
-          size="sm"
-          className="h-9 px-3.5"
-          disabled={adding || !titleDraft.trim()}
-        >
-          {adding ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Plus className="h-4 w-4" />
-          )}
-        </Button>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <Input
+            id="timeline-quick-time"
+            type="time"
+            value={timeDraft}
+            onChange={(e) => setTimeDraft(e.target.value)}
+            disabled={adding}
+            className="h-9 flex-1 sm:w-28"
+          />
+          <Button
+            type="submit"
+            size="sm"
+            className="h-9 px-3.5 shrink-0"
+            disabled={adding || !titleDraft.trim()}
+          >
+            {adding ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Plus className="h-4 w-4" />
+            )}
+          </Button>
+        </div>
       </form>
 
       {/* Google Calendar–Style Scrollable Hour Grid */}
       <div
         ref={scrollRef}
-        className="relative h-[300px] overflow-y-auto rounded-2xl border border-white/75 bg-white/40 backdrop-blur-md pr-2"
+        className="relative h-[300px] overflow-x-hidden overflow-y-auto rounded-2xl border border-white/75 bg-white/40 backdrop-blur-md pr-1 sm:pr-2"
       >
         <div className="relative" style={{ height: totalHeight }}>
           {/* Hour grid lines */}

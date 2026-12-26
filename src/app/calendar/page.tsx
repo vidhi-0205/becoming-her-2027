@@ -738,13 +738,13 @@ export default function CalendarPage() {
                 {/* MONTH VIEW — Airy Color-Coded Apple-Style Glass Grid */}
                 {view === "month" && cursorDate && (
                   <div className="space-y-4">
-                    <Card tone="surface" className="p-3 sm:p-5">
-                      <div className="grid grid-cols-7 gap-1.5 pb-2.5 text-center text-[10px] font-semibold tracking-[0.16em] text-ink-subtle uppercase">
+                    <Card tone="surface" className="overflow-hidden p-2 sm:p-5">
+                      <div className="grid grid-cols-7 gap-1 sm:gap-1.5 pb-2.5 text-center text-[10px] font-semibold tracking-[0.12em] sm:tracking-[0.16em] text-ink-subtle uppercase">
                         {WEEKDAY_HEADERS.map((d) => (
-                          <div key={d}>{d}</div>
+                          <div key={d}>{d.slice(0, 2)}<span className="hidden sm:inline">{d.slice(2)}</span></div>
                         ))}
                       </div>
-                      <div className="grid grid-cols-7 gap-1.5">
+                      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                         {monthCells.map((cellIso) => {
                           const cellDate = parseIsoDate(cellIso);
                           const inMonth =
@@ -759,7 +759,7 @@ export default function CalendarPage() {
                               type="button"
                               onClick={() => setCursorOverride(cellIso)}
                               className={cn(
-                                "group flex h-[86px] flex-col justify-between overflow-hidden rounded-2xl border p-1.5 sm:p-2 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md cursor-pointer",
+                                "group flex h-[64px] sm:h-[86px] min-w-0 flex-col justify-between overflow-hidden rounded-xl sm:rounded-2xl border p-1 sm:p-2 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md cursor-pointer",
                                 inMonth
                                   ? "border-white/75 bg-white/45 hover:bg-white/75"
                                   : "border-transparent bg-transparent opacity-40 hover:opacity-70",

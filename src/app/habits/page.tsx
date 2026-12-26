@@ -699,8 +699,8 @@ export default function HabitsPage() {
                         </div>
 
                         {/* Right: 7-day interactive grid + actions */}
-                        <div className="flex flex-wrap items-center justify-between gap-4 lg:justify-end">
-                          <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-3 lg:justify-end">
+                          <div className="flex max-w-full items-center gap-1 sm:gap-1.5">
                             {recent7Days.map((dayIso) => {
                               const done = dates.includes(dayIso);
                               const cellKey = `${habit.id}:${dayIso}`;
@@ -714,7 +714,7 @@ export default function HabitsPage() {
                                     handleToggleDateLog(habit.id, dayIso)
                                   }
                                   className={cn(
-                                    "flex h-9 w-9 flex-col items-center justify-center rounded-full border text-[10px] font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 disabled:opacity-60 cursor-pointer",
+                                    "flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 flex-col items-center justify-center rounded-full border text-[9px] sm:text-[10px] font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 disabled:opacity-60 cursor-pointer",
                                     done
                                       ? "animate-pop border-white bg-gradient-to-br from-[#e589a5] to-[#be8cd8] text-white shadow-[0_6px_14px_-6px_rgba(190,90,122,0.55)]"
                                       : "border-white/75 bg-white/50 text-ink-subtle hover:bg-white/85",

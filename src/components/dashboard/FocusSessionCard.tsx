@@ -70,10 +70,10 @@ export function FocusSessionCard({
   ).length;
 
   return (
-    <Card tone="lavender" className="grid gap-5 p-5 lg:grid-cols-12 items-center">
+    <Card tone="lavender" className="grid min-w-0 gap-5 overflow-hidden p-4 sm:p-5 lg:grid-cols-12 items-center">
       {/* Left: Shared Synced Focus Timer */}
-      <div className="space-y-3 lg:col-span-5">
-        <div className="flex items-center justify-between">
+      <div className="min-w-0 space-y-3 lg:col-span-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Timer className="h-4 w-4 text-rose-deep" strokeWidth={1.75} />
             <CardTitle className="text-lg">Focus Session</CardTitle>
@@ -153,8 +153,8 @@ export function FocusSessionCard({
           )}
         </div>
 
-        <form onSubmit={handleAdd} className="flex gap-2">
-          <div className="flex-1">
+        <form onSubmit={handleAdd} className="flex flex-wrap gap-2 sm:flex-nowrap">
+          <div className="min-w-0 flex-1 basis-40">
             <Input
               id="focus-mini-todo"
               placeholder="What will you finish in this session?"
