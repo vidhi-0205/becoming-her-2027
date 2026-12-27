@@ -182,6 +182,27 @@ export async function createAttendanceLog(
   return toQueryResult(data, error);
 }
 
+export async function updateAttendanceLog(
+  supabase: SupabaseClient,
+  id: string,
+  updates: Partial<
+    Pick<
+      AttendanceLogRow,
+      "status" | "session_type" | "session_start_time" | "notes"
+    >
+  >
+): Promise<QueryResult<AttendanceLogRow>> {
+  const { data, error } = await supabase
+    .from("attendance_logs")
+    .update(updates)
+    .eq("id", id)
+    .select("*")
+    .single<AttendanceLogRow>();
+
+  if (!error) invalidateDashboardCache();
+  return toQueryResult(data, error);
+}
+
 export async function deleteAttendanceLog(
   supabase: SupabaseClient,
   id: string

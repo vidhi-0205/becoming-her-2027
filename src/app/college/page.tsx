@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Archive,
   ArchiveRestore,
+  CalendarDays,
   Loader2,
   Pencil,
   Plus,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { AcademicTasksSection } from "@/components/college/AcademicTasksSection";
 import { AttendanceSection } from "@/components/college/AttendanceSection";
+import { CourseAttendanceCalendar } from "@/components/college/CourseAttendanceCalendar";
 import { TimetableSection } from "@/components/college/TimetableSection";
 import {
   Badge,
@@ -76,6 +78,7 @@ export default function CollegePage() {
 
   const [selectedSemesterId, setSelectedSemesterId] = useState<string>("all");
   const [showArchivedCourses, setShowArchivedCourses] = useState(false);
+  const [calendarCourseId, setCalendarCourseId] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -387,6 +390,11 @@ export default function CollegePage() {
     ? archivedCourses
     : activeCourses;
 
+  const calendarCourse = useMemo(
+    () => (calendarCourseId ? courses.find((c) => c.id === calendarCourseId) ?? null : null),
+    [courses, calendarCourseId]
+  );
+
   const tabs: Array<{ id: CollegeTab; label: string }> = [
     { id: "attendance", label: "Attendance" },
     { id: "courses", label: `Courses (${activeCourses.length})` },
@@ -634,7 +642,17 @@ export default function CollegePage() {
             ))}
           </div>
 
-          {user && (
+          {user && calendarCourse ? (
+            <CourseAttendanceCalendar
+              userId={user.id}
+              course={calendarCourse}
+              allLogs={logs}
+              targetPercentage={attendanceTarget}
+              todayIso={todayIso}
+              onLogsChange={(next) => setLogs(next)}
+              onClose={() => setCalendarCourseId(null)}
+            />
+          ) : user ? (
             <>
               {activeTab === "attendance" && (
                 <AttendanceSection
@@ -643,6 +661,7 @@ export default function CollegePage() {
                   logs={semesterLogs}
                   targetPercentage={attendanceTarget}
                   todayIso={todayIso}
+                  onOpenCourseCalendar={(id) => setCalendarCourseId(id)}
                   onLogsChange={(next) => {
                     const otherLogs = logs.filter(
                       (l) => !semesterCourseIds.has(l.course_id)
@@ -777,64 +796,100 @@ export default function CollegePage() {
                     />
                   ) : (
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                      {displayedCourses.map((course) => (
-                        <Card key={course.id} tone="surface" className="p-5 space-y-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <Badge tone="lavender">{course.code}</Badge>
-                              <h4 className="mt-2 font-display text-xl font-semibold text-ink">
-                                {course.name}
-                              </h4>
+                      {displayedCourses.map((course) => {
+                        const cLogs = logs.filter((l) => l.course_id === course.id);
+                        const cSummary = computeAttendanceSummary(cLogs, attendanceTarget);
+                        return (
+                          <Card
+                            key={course.id}
+                            tone={cSummary.isBelowTarget ? "blush" : "surface"}
+                            hoverable
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => setCalendarCourseId(course.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setCalendarCourseId(course.id);
+                              }
+                            }}
+                            className="p-4 sm:p-5 space-y-3 cursor-pointer text-left"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <Badge tone="lavender">{course.code}</Badge>
+                                <h4 className="mt-2 font-display text-xl font-semibold text-ink truncate">
+                                  {course.name}
+                                </h4>
+                              </div>
+                              <div
+                                className="flex shrink-0 items-center gap-0.5"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <button
+                                  type="button"
+                                  aria-label="Edit course"
+                                  onClick={() => openEditCourse(course)}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-champagne/60 hover:text-ink cursor-pointer"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={
+                                    course.archived
+                                      ? "Restore course"
+                                      : "Archive course"
+                                  }
+                                  disabled={busyId === course.id}
+                                  onClick={() => handleToggleArchiveCourse(course)}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-champagne/60 hover:text-ink cursor-pointer"
+                                >
+                                  {course.archived ? (
+                                    <ArchiveRestore className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <Archive className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Delete course"
+                                  disabled={busyId === course.id}
+                                  onClick={() => handleDeleteCourse(course.id)}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-blush/70 hover:text-rose-deep cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                aria-label="Edit course"
-                                onClick={() => openEditCourse(course)}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-champagne/60 hover:text-ink cursor-pointer"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={
-                                  course.archived
-                                    ? "Restore course"
-                                    : "Archive course"
-                                }
-                                disabled={busyId === course.id}
-                                onClick={() => handleToggleArchiveCourse(course)}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-champagne/60 hover:text-ink cursor-pointer"
-                              >
-                                {course.archived ? (
-                                  <ArchiveRestore className="h-3.5 w-3.5" />
-                                ) : (
-                                  <Archive className="h-3.5 w-3.5" />
+
+                            <p className="text-xs text-ink-muted">
+                              {course.credits} credits
+                              {course.instructor ? ` · ${course.instructor}` : ""}
+                              {course.target_grade
+                                ? ` · Target: ${course.target_grade}`
+                                : ""}
+                            </p>
+
+                            <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-xs">
+                              <span
+                                className={cn(
+                                  "font-semibold",
+                                  cSummary.isBelowTarget ? "text-rose-deep" : "text-ink"
                                 )}
-                              </button>
-                              <button
-                                type="button"
-                                aria-label="Delete course"
-                                disabled={busyId === course.id}
-                                onClick={() => handleDeleteCourse(course.id)}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-blush/70 hover:text-rose-deep cursor-pointer"
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                                {cSummary.percentage === null
+                                  ? "No classes logged"
+                                  : `${cSummary.percentage}% (${cSummary.present}/${cSummary.totalConducted})`}
+                              </span>
+                              <span className="inline-flex items-center gap-1 font-medium text-rose-deep">
+                                <CalendarDays className="h-3.5 w-3.5" />
+                                <span>Calendar</span>
+                              </span>
                             </div>
-                          </div>
-                          <p className="text-xs text-ink-muted">
-                            {course.credits} credits
-                            {course.instructor ? ` · ${course.instructor}` : ""}
-                            {course.target_grade
-                              ? ` · Target: ${course.target_grade}`
-                              : ""}
-                          </p>
-                          <p className="text-[11px] text-ink-subtle">
-                            {course.semester}
-                          </p>
-                        </Card>
-                      ))}
+                          </Card>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -869,7 +924,7 @@ export default function CollegePage() {
                 />
               )}
             </>
-          )}
+          ) : null}
         </>
       )}
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Loader2, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckCircle2, Loader2, Plus, Trash2 } from "lucide-react";
 import {
   Badge,
   Button,
@@ -31,6 +31,7 @@ interface AttendanceSectionProps {
   targetPercentage: number;
   todayIso: string;
   onLogsChange: (logs: AttendanceLogRow[]) => void;
+  onOpenCourseCalendar?: (courseId: string) => void;
 }
 
 const STATUS_BADGE: Record<
@@ -50,6 +51,7 @@ export function AttendanceSection({
   targetPercentage,
   todayIso,
   onLogsChange,
+  onOpenCourseCalendar,
 }: AttendanceSectionProps) {
   const activeCourses = useMemo(
     () => courses.filter((c) => !c.archived),
@@ -151,7 +153,20 @@ export function AttendanceSection({
             <Card
               key={course.id}
               tone={summary.isBelowTarget ? "blush" : "surface"}
-              className="p-5 space-y-3"
+              hoverable={Boolean(onOpenCourseCalendar)}
+              role={onOpenCourseCalendar ? "button" : undefined}
+              tabIndex={onOpenCourseCalendar ? 0 : undefined}
+              onClick={() => onOpenCourseCalendar?.(course.id)}
+              onKeyDown={(e) => {
+                if (onOpenCourseCalendar && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault();
+                  onOpenCourseCalendar(course.id);
+                }
+              }}
+              className={cn(
+                "p-4 sm:p-5 space-y-3",
+                onOpenCourseCalendar && "cursor-pointer"
+              )}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -162,7 +177,7 @@ export function AttendanceSection({
                     {course.name}
                   </h4>
                 </div>
-                <span className="font-display text-2xl font-semibold text-ink">
+                <span className="font-display text-2xl font-semibold text-ink shrink-0">
                   {summary.percentage === null ? "—" : `${summary.percentage}%`}
                 </span>
               </div>
@@ -177,11 +192,19 @@ export function AttendanceSection({
                 />
               </div>
 
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-muted">
-                <span>P: {summary.present}</span>
-                <span>A: {summary.absent}</span>
-                <span>C: {summary.cancelled}</span>
-                {summary.excused > 0 && <span>E: {summary.excused}</span>}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  <span>P: {summary.present}</span>
+                  <span>A: {summary.absent}</span>
+                  <span>C: {summary.cancelled}</span>
+                  {summary.excused > 0 && <span>E: {summary.excused}</span>}
+                </div>
+                {onOpenCourseCalendar && (
+                  <span className="inline-flex items-center gap-1 font-medium text-rose-deep">
+                    <CalendarDays className="h-3.5 w-3.5" />
+                    <span>Calendar</span>
+                  </span>
+                )}
               </div>
 
               {summary.totalConducted > 0 && (
