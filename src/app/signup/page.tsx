@@ -6,6 +6,7 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Button, Input } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
+import { getAuthRedirectBaseUrl } from "@/lib/supabase/url";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -47,9 +48,7 @@ export default function SignupPage() {
     setIsSubmitting(true);
     try {
       const supabase = createClient();
-      const siteUrl = (
-        process.env.NEXT_PUBLIC_SITE_URL || window.location.origin
-      ).replace(/\/+$/, "");
+      const siteUrl = getAuthRedirectBaseUrl();
       const { data, error } = await supabase.auth.signUp({
         email: trimmedEmail,
         password,

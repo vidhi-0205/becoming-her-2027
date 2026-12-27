@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthRedirectBaseUrl } from "@/lib/supabase/url";
 
 function getPublicOrigin(request: NextRequest): string {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (configured) {
-    return configured.replace(/\/+$/, "");
+  const configured = getAuthRedirectBaseUrl();
+  if (configured && !configured.includes("localhost") && !configured.includes("127.0.0.1")) {
+    return configured;
   }
 
   const forwardedHost = request.headers.get("x-forwarded-host");
@@ -13,7 +14,7 @@ function getPublicOrigin(request: NextRequest): string {
     return `${proto}://${forwardedHost.split(",")[0].trim()}`;
   }
 
-  return new URL(request.url).origin;
+  return configured || new URL(request.url).origin;
 }
 
 export async function GET(request: NextRequest) {

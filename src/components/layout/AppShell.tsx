@@ -15,7 +15,7 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-const STANDALONE_ROUTES = ["/login", "/signup", "/auth"];
+const STANDALONE_ROUTES = ["/login", "/signup", "/forgot-password", "/reset-password", "/auth"];
 
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();

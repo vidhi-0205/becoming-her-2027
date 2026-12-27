@@ -2,8 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv } from "./env";
 
-const AUTH_ROUTES = ["/login", "/signup"];
-const PUBLIC_ROUTES = ["/login", "/signup", "/auth/callback"];
+const AUTH_ROUTES = ["/login", "/signup", "/forgot-password"];
+const PUBLIC_ROUTES = ["/login", "/signup", "/forgot-password", "/reset-password", "/auth/callback"];
 
 function isMatchingRoute(pathname: string, routes: string[]): boolean {
   return routes.some(

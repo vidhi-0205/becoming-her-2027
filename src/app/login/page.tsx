@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
@@ -30,6 +31,7 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const isVerified = searchParams.get("verified") === "1";
+  const isPasswordReset = searchParams.get("reset") === "1";
   const [errorMessage, setErrorMessage] = useState<string | null>(() =>
     searchParams.get("error") === "auth_callback_failed"
       ? "Email verification could not be completed. Please sign in or try again."
@@ -78,13 +80,17 @@ function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
-      {isVerified && !errorMessage && (
+      {(isVerified || isPasswordReset) && !errorMessage && (
         <div
           role="status"
           className="flex items-center gap-2 rounded-xl border border-sage/35 bg-sage/15 px-3.5 py-2.5 text-xs leading-relaxed text-ink"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0 text-sage" />
-          <span>Your email has been verified. Please sign in to continue.</span>
+          <span>
+            {isPasswordReset
+              ? "Your password has been updated. Please sign in with your new password."
+              : "Your email has been verified. Please sign in to continue."}
+          </span>
         </div>
       )}
 
@@ -109,17 +115,27 @@ function LoginForm() {
         required
       />
 
-      <Input
-        id="login-password"
-        type="password"
-        label="Password"
-        autoComplete="current-password"
-        placeholder="••••••••"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        disabled={isSubmitting}
-        required
-      />
+      <div className="space-y-1.5">
+        <Input
+          id="login-password"
+          type="password"
+          label="Password"
+          autoComplete="current-password"
+          placeholder="••••••••"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          disabled={isSubmitting}
+          required
+        />
+        <div className="flex justify-end">
+          <Link
+            href="/forgot-password"
+            className="text-xs font-medium text-rose-deep hover:underline underline-offset-4"
+          >
+            Forgot password?
+          </Link>
+        </div>
+      </div>
 
       <Button
         type="submit"
