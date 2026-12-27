@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   /* Pink Glass macOS Palette — Becoming Her 2027 */
@@ -117,6 +118,7 @@ body {
   0% {
     transform: rotateX(0deg);
   }
+
   100% {
     transform: rotateX(-90deg);
   }
@@ -126,6 +128,7 @@ body {
   0% {
     transform: rotateX(90deg);
   }
+
   100% {
     transform: rotateX(0deg);
   }
@@ -152,29 +155,26 @@ body {
   0% {
     background-position: -200% 0;
   }
+
   100% {
     background-position: 200% 0;
   }
 }
 
 .skeleton-shimmer {
-  background: linear-gradient(
-    90deg,
-    rgba(249, 222, 231, 0.38) 0%,
-    rgba(255, 255, 255, 0.78) 50%,
-    rgba(238, 230, 249, 0.38) 100%
-  );
+  background: linear-gradient(90deg,
+      rgba(249, 222, 231, 0.38) 0%,
+      rgba(255, 255, 255, 0.78) 50%,
+      rgba(238, 230, 249, 0.38) 100%);
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
 
 html.dark .skeleton-shimmer {
-  background: linear-gradient(
-    90deg,
-    rgba(104, 44, 66, 0.28) 0%,
-    rgba(182, 104, 134, 0.36) 50%,
-    rgba(74, 42, 82, 0.28) 100%
-  );
+  background: linear-gradient(90deg,
+      rgba(104, 44, 66, 0.28) 0%,
+      rgba(182, 104, 134, 0.36) 50%,
+      rgba(74, 42, 82, 0.28) 100%);
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
@@ -183,9 +183,11 @@ html.dark .skeleton-shimmer {
   0% {
     transform: translateX(-100%);
   }
+
   50% {
     transform: translateX(-15%);
   }
+
   100% {
     transform: translateX(100%);
   }
@@ -193,6 +195,29 @@ html.dark .skeleton-shimmer {
 
 .route-progress-bar {
   animation: route-progress-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes preloader-fill {
+  0% {
+    transform: scaleX(0);
+  }
+
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.preloader-fill-bar {
+  transform-origin: left center;
+  animation: preloader-fill 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.site-preloader-bg {
+  background: linear-gradient(135deg, #fff5f8 0%, #fdf2ec 50%, #f3ecfb 100%);
+}
+
+html.dark .site-preloader-bg {
+  background: linear-gradient(135deg, #24131c 0%, #1f1218 50%, #24172b 100%);
 }
 
 /* ============================================================================
@@ -268,6 +293,37 @@ html.dark .affirmation-pill {
   border-color: rgba(244, 198, 214, 0.2) !important;
 }
 
+/* Dark English Rose Timeline Event Blocks (high-contrast legible text) */
+html.dark .timeline-block-task {
+  background: linear-gradient(90deg, rgba(110, 46, 70, 0.92), rgba(84, 34, 54, 0.9)) !important;
+  border-color: rgba(235, 148, 178, 0.45) !important;
+  color: #fff0f5 !important;
+}
+
+html.dark .timeline-block-event {
+  background: linear-gradient(90deg, rgba(78, 48, 98, 0.92), rgba(58, 36, 76, 0.9)) !important;
+  border-color: rgba(196, 166, 232, 0.45) !important;
+  color: #f6efff !important;
+}
+
+html.dark .timeline-block-class {
+  background: linear-gradient(90deg, rgba(98, 58, 46, 0.92), rgba(76, 44, 36, 0.9)) !important;
+  border-color: rgba(226, 178, 150, 0.45) !important;
+  color: #fff2ea !important;
+}
+
+html.dark .timeline-block-task p,
+html.dark .timeline-block-event p,
+html.dark .timeline-block-class p {
+  color: inherit !important;
+}
+
+html.dark .timeline-block-task .text-ink-muted,
+html.dark .timeline-block-event .text-ink-muted,
+html.dark .timeline-block-class .text-ink-muted {
+  color: rgba(255, 235, 242, 0.78) !important;
+}
+
 html.dark input,
 html.dark textarea,
 html.dark select {
@@ -308,11 +364,11 @@ html.dark .flip-card-perspective {
   box-shadow: 0 14px 28px -10px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 200, 220, 0.12) !important;
 }
 
-html.dark .flip-card-perspective > div[class*="top-0"] {
+html.dark .flip-card-perspective>div[class*="top-0"] {
   background: linear-gradient(180deg, #4b2738, #3b1e2d) !important;
 }
 
-html.dark .flip-card-perspective > div[class*="bottom-0"] {
+html.dark .flip-card-perspective>div[class*="bottom-0"] {
   background: linear-gradient(180deg, #351a27, #29131e) !important;
 }
 
@@ -324,6 +380,7 @@ html.dark .flip-card-perspective > div[class*="bottom-0"] {
     opacity: 0;
     transform: translateY(14px) scale(0.985);
   }
+
   100% {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -334,9 +391,11 @@ html.dark .flip-card-perspective > div[class*="bottom-0"] {
   0% {
     background-position: 0% 50%, 100% 0%, 80% 100%, 0% 100%;
   }
+
   50% {
     background-position: 100% 30%, 20% 80%, 10% 40%, 90% 10%;
   }
+
   100% {
     background-position: 0% 50%, 100% 0%, 80% 100%, 0% 100%;
   }
@@ -346,12 +405,15 @@ html.dark .flip-card-perspective > div[class*="bottom-0"] {
   0% {
     transform: scale(1);
   }
+
   40% {
     transform: scale(1.08);
   }
+
   70% {
     transform: scale(0.97);
   }
+
   100% {
     transform: scale(1);
   }
@@ -361,15 +423,19 @@ html.dark .flip-card-perspective > div[class*="bottom-0"] {
   0% {
     transform: translateX(-120%);
   }
+
   100% {
     transform: translateX(220%);
   }
 }
 
 @keyframes now-pulse {
-  0%, 100% {
+
+  0%,
+  100% {
     box-shadow: 0 0 0 0 rgba(217, 124, 152, 0.55);
   }
+
   50% {
     box-shadow: 0 0 0 6px rgba(217, 124, 152, 0);
   }
@@ -407,6 +473,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   body,
   .animate-fade-up,
   .animate-pop,

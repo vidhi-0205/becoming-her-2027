@@ -10,6 +10,7 @@ import { AffirmationBanner } from "./AffirmationBanner";
 import { MobileNav } from "./MobileNav";
 import { RouteProgressBar } from "./RouteProgressBar";
 import { Sidebar } from "./Sidebar";
+import { SitePreloader } from "./SitePreloader";
 
 interface AppShellProps {
   children: ReactNode;
@@ -26,6 +27,7 @@ export function AppShell({ children }: AppShellProps) {
   if (isStandalone) {
     return (
       <ThemeProvider>
+        <SitePreloader />
         <RouteProgressBar />
         {children}
       </ThemeProvider>
@@ -34,6 +36,7 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <ThemeProvider>
+      <SitePreloader />
       <RouteProgressBar />
       <UserSessionProvider>
         <FocusTimerProvider>

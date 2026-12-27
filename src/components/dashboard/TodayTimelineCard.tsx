@@ -72,11 +72,11 @@ function formatTimeRange(startMin: number, durMin: number): string {
 }
 
 const BLOCK_STYLES: Record<TimelineBlock["kind"], string> = {
-  task: "bg-gradient-to-r from-[#ffeef4]/92 to-[#fae0ea]/88 border-[#e5a2b8]/60 text-ink",
+  task: "timeline-block-task bg-gradient-to-r from-[#ffeef4]/92 to-[#fae0ea]/88 border-[#e5a2b8]/60 text-ink",
   event:
-    "bg-gradient-to-r from-[#f3ecfb]/92 to-[#e9ddf8]/88 border-[#c5ace0]/60 text-ink",
+    "timeline-block-event bg-gradient-to-r from-[#f3ecfb]/92 to-[#e9ddf8]/88 border-[#c5ace0]/60 text-ink",
   class:
-    "bg-gradient-to-r from-[#fff3ec]/92 to-[#f8e4d8]/88 border-[#e2bfa8]/60 text-ink",
+    "timeline-block-class bg-gradient-to-r from-[#fff3ec]/92 to-[#f8e4d8]/88 border-[#e2bfa8]/60 text-ink",
 };
 
 export function TodayTimelineCard({
