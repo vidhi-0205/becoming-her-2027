@@ -47,6 +47,9 @@ export default function SignupPage() {
     setIsSubmitting(true);
     try {
       const supabase = createClient();
+      const siteUrl = (
+        process.env.NEXT_PUBLIC_SITE_URL || window.location.origin
+      ).replace(/\/+$/, "");
       const { data, error } = await supabase.auth.signUp({
         email: trimmedEmail,
         password,
@@ -54,7 +57,7 @@ export default function SignupPage() {
           data: {
             full_name: trimmedName,
           },
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: `${siteUrl}/auth/callback?next=/login`,
         },
       });
 

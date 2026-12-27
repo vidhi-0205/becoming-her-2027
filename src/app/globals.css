@@ -148,6 +148,53 @@ body {
   animation: flip-down-bottom 0.32s cubic-bezier(0.15, 0.45, 0.28, 1) 0.26s forwards;
 }
 
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(249, 222, 231, 0.38) 0%,
+    rgba(255, 255, 255, 0.78) 50%,
+    rgba(238, 230, 249, 0.38) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+html.dark .skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(104, 44, 66, 0.28) 0%,
+    rgba(182, 104, 134, 0.36) 50%,
+    rgba(74, 42, 82, 0.28) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes route-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(-15%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.route-progress-bar {
+  animation: route-progress-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 /* ============================================================================
    English Dark Pink / Velvet Dusty Rose Glass Theme (html.dark)
    Light theme remains completely untouched when .dark is not present.

@@ -8,6 +8,7 @@ import { UserSessionProvider } from "@/components/providers/UserSessionProvider"
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { AffirmationBanner } from "./AffirmationBanner";
 import { MobileNav } from "./MobileNav";
+import { RouteProgressBar } from "./RouteProgressBar";
 import { Sidebar } from "./Sidebar";
 
 interface AppShellProps {
@@ -23,11 +24,17 @@ export function AppShell({ children }: AppShellProps) {
   );
 
   if (isStandalone) {
-    return <ThemeProvider>{children}</ThemeProvider>;
+    return (
+      <ThemeProvider>
+        <RouteProgressBar />
+        {children}
+      </ThemeProvider>
+    );
   }
 
   return (
     <ThemeProvider>
+      <RouteProgressBar />
       <UserSessionProvider>
         <FocusTimerProvider>
           <div className="flex min-h-screen w-full max-w-[100vw] flex-col overflow-x-clip lg:flex-row text-ink">

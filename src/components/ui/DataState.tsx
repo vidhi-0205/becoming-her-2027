@@ -5,16 +5,46 @@ import { Card } from "./Card";
 
 interface LoadingStateProps {
   message?: string;
+  compact?: boolean;
 }
 
 export function LoadingState({
   message = "Gently loading your space...",
+  compact = false,
 }: LoadingStateProps) {
+  if (compact) {
+    return (
+      <Card className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+        <div className="relative flex h-11 w-11 items-center justify-center rounded-full border border-rose/25 bg-blush/50">
+          <span className="absolute inset-0 animate-ping rounded-full bg-rose/15" />
+          <Loader2 className="relative h-5 w-5 animate-spin text-rose-deep" />
+        </div>
+        <p className="text-sm font-medium text-ink-muted">{message}</p>
+      </Card>
+    );
+  }
+
   return (
-    <Card className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-      <Loader2 className="h-5 w-5 animate-spin text-rose-deep" />
-      <p className="text-sm text-ink-muted">{message}</p>
-    </Card>
+    <div className="space-y-4" role="status" aria-live="polite">
+      <Card className="flex flex-col items-center justify-center gap-3 py-9 text-center">
+        <div className="relative flex h-12 w-12 items-center justify-center rounded-full border border-rose/25 bg-blush/55 shadow-[var(--shadow-card)]">
+          <span className="absolute inset-0 animate-ping rounded-full bg-rose/15" />
+          <Loader2 className="relative h-5 w-5 animate-spin text-rose-deep" />
+        </div>
+        <p className="text-sm font-medium text-ink-muted">{message}</p>
+      </Card>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <Card key={i} className="space-y-3 p-4 sm:p-5">
+            <div className="skeleton-shimmer h-3 w-20 rounded-full" />
+            <div className="skeleton-shimmer h-6 w-3/4 rounded-xl" />
+            <div className="skeleton-shimmer h-2.5 w-full rounded-full" />
+            <div className="skeleton-shimmer h-2.5 w-2/3 rounded-full" />
+          </Card>
+        ))}
+      </div>
+    </div>
   );
 }
 
