@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Loader2,
   Plus,
+  RefreshCw,
   SkipForward,
   Sparkles,
 } from "lucide-react";
@@ -22,6 +23,7 @@ import {
   Select,
 } from "@/components/ui";
 import { formatShortDate } from "@/lib/utils/habits";
+import type { RevisionCandidate } from "@/lib/utils/dailyRevision";
 import type { DsaDailyRevisionRow, DsaProblemRow } from "@/types";
 
 interface TodayRevisionCardProps {
@@ -30,7 +32,9 @@ interface TodayRevisionCardProps {
   lastRevisedDate: string | null;
   busy: boolean;
   hasEligibleProblems: boolean;
+  upcomingCandidates?: RevisionCandidate[];
   onAssignToday: () => Promise<void>;
+  onSwap?: () => Promise<void>;
   onComplete: (confidence: 1 | 2 | 3 | 4 | 5) => Promise<void>;
   onSkip: () => Promise<void>;
   onReschedule: (targetDate: string) => Promise<void>;
@@ -43,7 +47,9 @@ export function TodayRevisionCard({
   lastRevisedDate,
   busy,
   hasEligibleProblems,
+  upcomingCandidates = [],
   onAssignToday,
+  onSwap,
   onComplete,
   onSkip,
   onReschedule,
@@ -55,7 +61,7 @@ export function TodayRevisionCard({
 
   if (!hasEligibleProblems) {
     return (
-      <Card tone="blush" className="p-5">
+      <Card tone="blush" className="min-w-0 overflow-hidden p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <p className="inline-flex items-center gap-1.5 text-[10px] font-medium tracking-[0.2em] text-rose-deep uppercase">
@@ -80,7 +86,7 @@ export function TodayRevisionCard({
 
   if (!assignment || !problem) {
     return (
-      <Card tone="lavender" className="p-5">
+      <Card tone="lavender" className="min-w-0 overflow-hidden p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <p className="inline-flex items-center gap-1.5 text-[10px] font-medium tracking-[0.2em] text-rose-deep uppercase">
@@ -91,7 +97,7 @@ export function TodayRevisionCard({
               Ready to pick today&apos;s smart revision
             </h3>
             <p className="text-xs text-ink-muted">
-              Prioritizes overdue, difficult, skipped, and older solved questions from your tracker.
+              Automatically rotates across different questions every day using cooldown tracking.
             </p>
           </div>
           <Button size="sm" disabled={busy} onClick={onAssignToday}>
@@ -105,15 +111,39 @@ export function TodayRevisionCard({
             )}
           </Button>
         </div>
+
+        {upcomingCandidates.length > 0 && (
+          <div className="border-t border-border/60 pt-3 space-y-2">
+            <p className="text-[10px] font-semibold tracking-wider text-ink-subtle uppercase">
+              Next in Smart Rotation
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {upcomingCandidates.slice(0, 3).map((c) => (
+                <span
+                  key={c.problem.id}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/70 bg-surface/65 px-2.5 py-1 text-xs text-ink"
+                >
+                  <span className="truncate font-medium">{c.problem.title}</span>
+                  <span className="text-[10px] text-ink-subtle capitalize shrink-0">
+                    {c.problem.difficulty}
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
       </Card>
     );
   }
 
   const isDone = assignment.status === "completed";
   const isSkipped = assignment.status === "skipped";
+  const nextUp = upcomingCandidates
+    .filter((c) => c.problem.id !== problem.id)
+    .slice(0, 3);
 
   return (
-    <Card tone={isDone ? "champagne" : "blush"} className="p-5 space-y-4">
+    <Card tone={isDone ? "champagne" : "blush"} className="min-w-0 overflow-hidden p-4 sm:p-5 space-y-4">
       <CardHeader className="mb-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="inline-flex items-center gap-1.5 text-[10px] font-medium tracking-[0.2em] text-rose-deep uppercase">
@@ -139,7 +169,7 @@ export function TodayRevisionCard({
           </div>
         </div>
 
-        <CardTitle className="text-2xl">{problem.title}</CardTitle>
+        <CardTitle className="text-xl sm:text-2xl">{problem.title}</CardTitle>
         <CardDescription>
           <span className="font-medium text-ink">Why selected:</span>{" "}
           {assignment.selection_reason || "Spaced-repetition rotation"}
@@ -152,7 +182,7 @@ export function TodayRevisionCard({
       <CardContent className="space-y-3">
         {!isDone && !isSkipped && (
           <div className="flex flex-wrap items-end gap-2">
-            <div className="w-44">
+            <div className="w-40 sm:w-44">
               <Select
                 id="daily-rev-conf"
                 label="Confidence After"
@@ -178,6 +208,18 @@ export function TodayRevisionCard({
               <CheckCircle2 className="h-3.5 w-3.5" />
               <span>Mark Completed</span>
             </Button>
+
+            {onSwap && nextUp.length > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={onSwap}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Swap Question</span>
+              </Button>
+            )}
 
             <Button
               size="sm"
@@ -236,6 +278,28 @@ export function TodayRevisionCard({
             >
               Confirm
             </Button>
+          </div>
+        )}
+
+        {/* Next distinct questions queued in rotation */}
+        {nextUp.length > 0 && (
+          <div className="border-t border-border/50 pt-3 space-y-1.5">
+            <p className="text-[10px] font-semibold tracking-wider text-ink-subtle uppercase">
+              Up Next in Rotation (Different Each Day)
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {nextUp.map((c) => (
+                <span
+                  key={c.problem.id}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/70 bg-surface/65 px-2.5 py-1 text-[11px] text-ink"
+                >
+                  <span className="truncate font-medium">{c.problem.title}</span>
+                  <span className="text-[10px] text-ink-subtle shrink-0">
+                    {c.problem.topic}
+                  </span>
+                </span>
+              ))}
+            </div>
           </div>
         )}
       </CardContent>

@@ -43,6 +43,7 @@ import { createTask, updateTask } from "@/lib/queries/tasks";
 import { createWaterLog } from "@/lib/queries/wellness";
 import { createClient } from "@/lib/supabase/client";
 import { getNextSessionNumber } from "@/lib/utils/attendance";
+import { isTaskCompletedForDate } from "@/lib/utils/recurrence";
 import { cn } from "@/lib/utils/cn";
 import {
   formatEditorialDate,
@@ -244,7 +245,9 @@ export default function DashboardPage() {
 
   const handleToggleTask = async (task: TaskRow) => {
     setBusyKey(`task-${task.id}`);
-    const nextStatus = task.status === "completed" ? "pending" : "completed";
+    const nextStatus = isTaskCompletedForDate(task, todayIso)
+      ? "pending"
+      : "completed";
     try {
       const supabase = createClient();
       const res = await updateTask(supabase, task.id, { status: nextStatus });
@@ -491,6 +494,7 @@ export default function DashboardPage() {
           {/* Row 0: Focus Timer + Session Mini To-Do (Synced to Tasks!) */}
           <section aria-label="Focus Session" className="animate-fade-up" style={{ animationDelay: "60ms" }}>
             <FocusSessionCard
+              todayIso={todayIso}
               sessionTasks={sessionTasks}
               busyKey={busyKey}
               onAddSessionTask={handleAddSessionTask}

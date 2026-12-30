@@ -44,6 +44,12 @@ import { formatMonthYear, getWeekDates } from "@/lib/utils/calendar";
 import { cn } from "@/lib/utils/cn";
 import { getTodayIsoDate } from "@/lib/utils/date";
 import { addDaysIso, formatShortDate, formatShortDayLabel, parseIsoDate } from "@/lib/utils/habits";
+import {
+  getWeeklyEventDay,
+  setWeeklyEventTag,
+  stripRecurrenceTags,
+  WEEKDAY_NAMES,
+} from "@/lib/utils/recurrence";
 import type {
   AcademicTaskRow,
   CalendarEventRow,
@@ -127,6 +133,7 @@ export default function CalendarPage() {
   const [evAllDay, setEvAllDay] = useState(false);
   const [evLocation, setEvLocation] = useState("");
   const [evNotes, setEvNotes] = useState("");
+  const [evRepeatWeekly, setEvRepeatWeekly] = useState<string>("none"); // "none" | "0".."6"
   const [submitting, setSubmitting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -256,6 +263,7 @@ export default function CalendarPage() {
     setEvAllDay(false);
     setEvLocation("");
     setEvNotes("");
+    setEvRepeatWeekly("none");
     setActionError(null);
     setShowEventForm(false);
   };
@@ -277,6 +285,7 @@ export default function CalendarPage() {
       ).padStart(2, "0")}`;
     }
 
+    const weeklyDay = getWeeklyEventDay(ev.notes);
     setEditingEvent(ev);
     setEvTitle(ev.title);
     setEvType(ev.event_type);
@@ -286,7 +295,8 @@ export default function CalendarPage() {
     setEvEndTime(eTime);
     setEvAllDay(ev.all_day);
     setEvLocation(ev.location ?? "");
-    setEvNotes(ev.notes ?? "");
+    setEvNotes(stripRecurrenceTags(ev.notes));
+    setEvRepeatWeekly(weeklyDay !== null ? String(weeklyDay) : "none");
     setActionError(null);
     setShowEventForm(true);
   };
@@ -314,6 +324,9 @@ export default function CalendarPage() {
       const endAt = evAllDay
         ? null
         : toLocalIsoTimestamp(chosenDate, evEndTime || evStartTime);
+      const weeklyDayNum =
+        evRepeatWeekly === "none" ? null : Number(evRepeatWeekly);
+      const finalNotes = setWeeklyEventTag(evNotes, weeklyDayNum);
 
       if (editingEvent) {
         const res = await updateCalendarEvent(supabase, editingEvent.id, {
@@ -324,7 +337,7 @@ export default function CalendarPage() {
           end_at: endAt,
           all_day: evAllDay,
           location: evLocation.trim() || null,
-          notes: evNotes.trim() || null,
+          notes: finalNotes,
         });
         if (res.error || !res.data) {
           setActionError(res.error ?? "Could not update event.");
@@ -343,7 +356,7 @@ export default function CalendarPage() {
           end_at: endAt,
           all_day: evAllDay,
           location: evLocation.trim() || null,
-          notes: evNotes.trim() || null,
+          notes: finalNotes,
         });
         if (res.error || !res.data) {
           setActionError(res.error ?? "Could not create event.");
@@ -547,7 +560,20 @@ export default function CalendarPage() {
                 </label>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Select
+                  id="ev-repeat"
+                  label="Repeat"
+                  value={evRepeatWeekly}
+                  onChange={(e) => setEvRepeatWeekly(e.target.value)}
+                >
+                  <option value="none">Does not repeat</option>
+                  {WEEKDAY_NAMES.map((dayName, idx) => (
+                    <option key={dayName} value={String(idx)}>
+                      Every week on {dayName}
+                    </option>
+                  ))}
+                </Select>
                 <Input
                   id="ev-loc"
                   label="Location / Link (opt.)"

@@ -15,6 +15,7 @@ import { useFocusTimer } from "@/components/providers/FocusTimerProvider";
 import { Button, Card, CardTitle, Input } from "@/components/ui";
 import { FlipClock } from "@/components/ui/FlipClock";
 import { cn } from "@/lib/utils/cn";
+import { isTaskCompletedForDate } from "@/lib/utils/recurrence";
 import type { TaskRow } from "@/types";
 
 const PRESETS = [
@@ -25,6 +26,7 @@ const PRESETS = [
 ];
 
 interface FocusSessionCardProps {
+  todayIso: string;
   sessionTasks: TaskRow[];
   busyKey: string | null;
   onAddSessionTask: (title: string) => Promise<void>;
@@ -32,6 +34,7 @@ interface FocusSessionCardProps {
 }
 
 export function FocusSessionCard({
+  todayIso,
   sessionTasks,
   busyKey,
   onAddSessionTask,
@@ -65,8 +68,8 @@ export function FocusSessionCard({
     }
   };
 
-  const completedCount = sessionTasks.filter(
-    (t) => t.status === "completed"
+  const completedCount = sessionTasks.filter((t) =>
+    isTaskCompletedForDate(t, todayIso)
   ).length;
 
   return (
@@ -188,7 +191,7 @@ export function FocusSessionCard({
         ) : (
           <ul className="max-h-36 space-y-1.5 overflow-y-auto pr-1">
             {sessionTasks.map((task) => {
-              const done = task.status === "completed";
+              const done = isTaskCompletedForDate(task, todayIso);
               return (
                 <li
                   key={task.id}

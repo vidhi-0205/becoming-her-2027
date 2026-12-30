@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
   Calendar,
   CheckCircle2,
@@ -38,6 +38,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils/cn";
 import { getTodayIsoDate } from "@/lib/utils/date";
+import { isDailyTask, isTaskCompletedForDate } from "@/lib/utils/recurrence";
 import { formatShortDate } from "@/lib/utils/habits";
 import type {
   CalendarEventRow,
@@ -262,8 +263,9 @@ export default function PlannerPage() {
   const handleToggleComplete = async (task: TaskRow) => {
     setBusyTaskId(task.id);
     setActionError(null);
-    const nextStatus: TaskStatus =
-      task.status === "completed" ? "pending" : "completed";
+    const nextStatus: TaskStatus = isTaskCompletedForDate(task, todayIso)
+      ? "pending"
+      : "completed";
 
     try {
       const supabase = createClient();
@@ -303,64 +305,57 @@ export default function PlannerPage() {
   };
 
   // Summary metrics derived strictly from persisted tasks
-  const dueTodayTasks = useMemo(
-    () => tasks.filter((t) => t.due_date === todayIso),
-    [tasks, todayIso]
+  const dueTodayTasks = tasks.filter(
+    (t) => t.due_date === todayIso || isDailyTask(t.notes)
   );
-  const completedTodayCount = useMemo(
-    () => dueTodayTasks.filter((t) => t.status === "completed").length,
-    [dueTodayTasks]
-  );
-  const activeCount = useMemo(
-    () => tasks.filter((t) => t.status !== "completed").length,
-    [tasks]
-  );
-  const totalCompletedCount = useMemo(
-    () => tasks.filter((t) => t.status === "completed").length,
-    [tasks]
-  );
+  const completedTodayCount = dueTodayTasks.filter((t) =>
+    isTaskCompletedForDate(t, todayIso)
+  ).length;
+  const activeCount = tasks.filter(
+    (t) => !isTaskCompletedForDate(t, todayIso)
+  ).length;
+  const totalCompletedCount = tasks.filter((t) =>
+    isTaskCompletedForDate(t, todayIso)
+  ).length;
   const todayRate =
     dueTodayTasks.length > 0
       ? Math.round((completedTodayCount / dueTodayTasks.length) * 100)
       : null;
 
   // Today's Top 3 Priorities
-  const topPriorities = useMemo(() => {
-    return tasks
-      .filter((t) => t.status !== "completed")
-      .sort((a, b) => {
-        const aDueToday = a.due_date === todayIso ? 0 : 1;
-        const bDueToday = b.due_date === todayIso ? 0 : 1;
-        if (aDueToday !== bDueToday) return aDueToday - bDueToday;
-        const prDiff = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
-        if (prDiff !== 0) return prDiff;
-        if (a.due_date && b.due_date) {
-          return a.due_date.localeCompare(b.due_date);
-        }
-        return a.due_date ? -1 : b.due_date ? 1 : 0;
-      })
-      .slice(0, 3);
-  }, [tasks, todayIso]);
+  const topPriorities = tasks
+    .filter((t) => !isTaskCompletedForDate(t, todayIso))
+    .sort((a, b) => {
+      const aDueToday = a.due_date === todayIso || isDailyTask(a.notes) ? 0 : 1;
+      const bDueToday = b.due_date === todayIso || isDailyTask(b.notes) ? 0 : 1;
+      if (aDueToday !== bDueToday) return aDueToday - bDueToday;
+      const prDiff = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+      if (prDiff !== 0) return prDiff;
+      if (a.due_date && b.due_date) {
+        return a.due_date.localeCompare(b.due_date);
+      }
+      return a.due_date ? -1 : b.due_date ? 1 : 0;
+    })
+    .slice(0, 3);
 
   // Upcoming Deadlines (strictly future due dates)
-  const upcomingDeadlines = useMemo(() => {
-    return tasks
-      .filter(
-        (t) =>
-          t.status !== "completed" && t.due_date && t.due_date > todayIso
-      )
-      .sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? ""))
-      .slice(0, 5);
-  }, [tasks, todayIso]);
+  const upcomingDeadlines = tasks
+    .filter(
+      (t) =>
+        !isTaskCompletedForDate(t, todayIso) && t.due_date && t.due_date > todayIso
+    )
+    .sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? ""))
+    .slice(0, 5);
 
   // Filtered & sorted list
-  const visibleTasks = useMemo(() => {
-    const filtered = tasks.filter((t) => {
-      if (statusFilter === "active" && t.status === "completed") return false;
+  const visibleTasks = tasks
+    .filter((t) => {
+      const doneForToday = isTaskCompletedForDate(t, todayIso);
+      if (statusFilter === "active" && doneForToday) return false;
       if (
         statusFilter !== "all" &&
         statusFilter !== "active" &&
-        t.status !== statusFilter
+        (statusFilter === "completed" ? !doneForToday : t.status !== statusFilter)
       ) {
         return false;
       }
@@ -371,9 +366,8 @@ export default function PlannerPage() {
         return false;
       }
       return true;
-    });
-
-    return [...filtered].sort((a, b) => {
+    })
+    .sort((a, b) => {
       if (sortBy === "priority") {
         return PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
       }
@@ -386,7 +380,6 @@ export default function PlannerPage() {
       }
       return a.due_date ? -1 : b.due_date ? 1 : 0;
     });
-  }, [tasks, statusFilter, priorityFilter, pillarFilter, sortBy]);
 
   return (
     <div className="space-y-8">
@@ -815,7 +808,7 @@ export default function PlannerPage() {
               <div className="space-y-3">
                 {visibleTasks.map((task) => {
                   const isEditing = editingTask?.id === task.id;
-                  const isCompleted = task.status === "completed";
+                  const isCompleted = isTaskCompletedForDate(task, todayIso);
                   const isOverdue =
                     !isCompleted && task.due_date && task.due_date < todayIso;
 

@@ -320,7 +320,13 @@ export async function updateDailyRevision(
   updates: Partial<
     Pick<
       DsaDailyRevisionRow,
-      "status" | "rescheduled_to" | "completed_at" | "notes"
+      | "problem_id"
+      | "selection_reason"
+      | "priority_score"
+      | "status"
+      | "rescheduled_to"
+      | "completed_at"
+      | "notes"
     >
   >
 ): Promise<QueryResult<DsaDailyRevisionRow>> {

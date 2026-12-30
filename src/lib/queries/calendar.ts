@@ -11,6 +11,12 @@ import type {
   TimetableSlotRow,
 } from "@/types";
 import { parseIsoDate } from "@/lib/utils/habits";
+import {
+  getWeeklyEventDay,
+  isDailyTask,
+  isTaskCompletedForDate,
+  WEEKDAY_NAMES,
+} from "@/lib/utils/recurrence";
 import { toQueryResult } from "./base";
 import { invalidateDashboardCache } from "./dashboard";
 
@@ -199,7 +205,7 @@ export function buildUnifiedItems(
 
   for (const ev of data.events) {
     const d = new Date(ev.start_at);
-    const dateIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+    const baseDateIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
       2,
       "0"
     )}-${String(d.getDate()).padStart(2, "0")}`;
@@ -215,29 +221,56 @@ export function buildUnifiedItems(
         end.getMinutes()
       ).padStart(2, "0")}`;
     }
+
+    const weeklyDay = getWeeklyEventDay(ev.notes);
+    const source: CalendarSourceKind =
+      ev.event_type === "interview"
+        ? "interview"
+        : ev.event_type === "exam"
+        ? "exam"
+        : ev.event_type === "class"
+        ? "class"
+        : "event";
+
+    if (weeklyDay !== null && expandDates && expandDates.length > 0) {
+      const badgeLabel = `weekly · ${WEEKDAY_NAMES[weeklyDay].slice(0, 3)}`;
+      for (const dateIso of expandDates) {
+        if (parseIsoDate(dateIso).getDay() !== weeklyDay) continue;
+        items.push({
+          id: `event-${ev.id}-${dateIso}`,
+          rawId: ev.id,
+          source,
+          title: ev.title,
+          dateIso,
+          timeLabel,
+          endTimeLabel,
+          badgeLabel,
+          href: "/calendar",
+          editableEvent: ev,
+        });
+      }
+      continue;
+    }
+
     items.push({
       id: `event-${ev.id}`,
       rawId: ev.id,
-      source:
-        ev.event_type === "interview"
-          ? "interview"
-          : ev.event_type === "exam"
-          ? "exam"
-          : ev.event_type === "class"
-          ? "class"
-          : "event",
+      source,
       title: ev.title,
-      dateIso,
+      dateIso: baseDateIso,
       timeLabel,
       endTimeLabel,
-      badgeLabel: ev.event_type.replace("_", " "),
+      badgeLabel:
+        weeklyDay !== null
+          ? `weekly · ${WEEKDAY_NAMES[weeklyDay].slice(0, 3)}`
+          : ev.event_type.replace("_", " "),
       href: "/calendar",
       editableEvent: ev,
     });
   }
 
   for (const t of data.tasks) {
-    const isDaily = Boolean(t.notes?.includes("[daily]"));
+    const isDaily = isDailyTask(t.notes);
     if (isDaily && expandDates && expandDates.length > 0) {
       for (const dateIso of expandDates) {
         items.push({
@@ -249,7 +282,7 @@ export function buildUnifiedItems(
           timeLabel: t.due_time ? t.due_time.slice(0, 5) : null,
           badgeLabel: "daily",
           href: "/planner",
-          completed: t.status === "completed",
+          completed: isTaskCompletedForDate(t, dateIso),
         });
       }
       continue;
@@ -265,7 +298,7 @@ export function buildUnifiedItems(
       timeLabel: t.due_time ? t.due_time.slice(0, 5) : null,
       badgeLabel: isDaily ? "daily" : "task",
       href: "/planner",
-      completed: t.status === "completed",
+      completed: isTaskCompletedForDate(t, t.due_date),
     });
   }
 

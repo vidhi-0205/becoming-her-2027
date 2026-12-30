@@ -13,6 +13,7 @@ import type {
   TimetableSlotRow,
   WaterLogRow,
 } from "@/types";
+import { getWeeklyEventDay } from "@/lib/utils/recurrence";
 import { getIntentionByDate } from "./intentions";
 
 const DASHBOARD_CACHE_KEY = "becoming-her-2027:dashboard-cache";
@@ -37,7 +38,7 @@ export interface DashboardSnapshot {
   todayWaterMl: number;
   courses: CourseRow[];
   todayAttendanceLogs: AttendanceLogRow[];
-  todayEvents: Array<Pick<CalendarEventRow, "id" | "title" | "event_type" | "start_at" | "end_at" | "all_day">>;
+  todayEvents: Array<Pick<CalendarEventRow, "id" | "title" | "event_type" | "start_at" | "end_at" | "all_day" | "notes">>;
   todayTimetable: Array<Pick<TimetableSlotRow, "id" | "course_id" | "day_of_week" | "start_time" | "end_time" | "session_type" | "room">>;
   goals: {
     total: number;
@@ -199,12 +200,11 @@ export async function getDashboardSnapshot(
       >(),
     supabase
       .from("calendar_events")
-      .select("id, title, event_type, start_at, end_at, all_day")
-      .gte("start_at", startOfTodayUtc)
+      .select("id, title, event_type, start_at, end_at, all_day, notes")
       .order("start_at", { ascending: true })
-      .limit(10)
+      .limit(50)
       .returns<
-        Pick<CalendarEventRow, "id" | "title" | "event_type" | "start_at" | "end_at" | "all_day">[]
+        Pick<CalendarEventRow, "id" | "title" | "event_type" | "start_at" | "end_at" | "all_day" | "notes">[]
       >(),
     supabase
       .from("timetable_slots")
@@ -263,7 +263,12 @@ export async function getDashboardSnapshot(
     })
   );
 
-  const upcomingEvents: UpcomingItem[] = (eventsRes.data ?? []).map((ev) => ({
+  const todayDow = new Date(`${todayIso}T12:00:00`).getDay();
+  const futureSingleEvents = (eventsRes.data ?? []).filter(
+    (ev) => ev.start_at >= startOfTodayUtc && getWeeklyEventDay(ev.notes) === null
+  );
+
+  const upcomingEvents: UpcomingItem[] = futureSingleEvents.slice(0, 6).map((ev) => ({
     id: `event-${ev.id}`,
     title: ev.title,
     dateLabel: ev.start_at.slice(0, 10),
@@ -287,6 +292,8 @@ export async function getDashboardSnapshot(
       courses: coursesRes.data ?? [],
       todayAttendanceLogs: attendanceRes.data ?? [],
       todayEvents: (eventsRes.data ?? []).filter((ev) => {
+        const weeklyDay = getWeeklyEventDay(ev.notes);
+        if (weeklyDay !== null) return weeklyDay === todayDow;
         const d = new Date(ev.start_at);
         const evIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
         return evIso === todayIso;

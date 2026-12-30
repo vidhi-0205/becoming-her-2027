@@ -80,6 +80,7 @@ import {
   computeNextReviewDate,
   computeRevisionCompletionRate,
   selectDailyRevisionCandidate,
+  selectDailyRevisionCandidates,
 } from "@/lib/utils/dailyRevision";
 import { addDaysIso, formatShortDate } from "@/lib/utils/habits";
 import { normalizeProblemSlug } from "@/lib/utils/leetcodeCsv";
@@ -609,6 +610,16 @@ export default function DsaPage() {
     [dailyRevisions]
   );
 
+  const upcomingRevisionCandidates = useMemo(() => {
+    if (!todayIso) return [];
+    return selectDailyRevisionCandidates(
+      problems,
+      revisions,
+      dailyRevisions,
+      todayIso
+    ).slice(0, 5);
+  }, [problems, revisions, dailyRevisions, todayIso]);
+
   const handleAssignTodayRevision = async () => {
     if (!user || !todayIso) return;
     const candidate = selectDailyRevisionCandidate(
@@ -632,6 +643,38 @@ export default function DsaPage() {
       });
       if (res.error) setActionError(res.error);
       else if (res.data) setDailyRevisions((prev) => [res.data!, ...prev]);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleSwapTodayRevision = async () => {
+    if (!user || !todayIso || !todayAssignment) return;
+    const nextCandidate = selectDailyRevisionCandidate(
+      problems,
+      revisions,
+      dailyRevisions,
+      todayIso,
+      { excludeProblemIds: new Set([todayAssignment.problem_id]) }
+    );
+    if (!nextCandidate) return;
+
+    setBusyKey("daily-rev-op");
+    setActionError(null);
+    try {
+      const supabase = createClient();
+      const res = await updateDailyRevision(supabase, todayAssignment.id, {
+        problem_id: nextCandidate.problem.id,
+        selection_reason: nextCandidate.reason,
+        priority_score: nextCandidate.score,
+        status: "assigned",
+      });
+      if (res.error) setActionError(res.error);
+      else if (res.data) {
+        setDailyRevisions((prev) =>
+          prev.map((a) => (a.id === todayAssignment.id ? res.data! : a))
+        );
+      }
     } finally {
       setBusyKey(null);
     }
@@ -764,7 +807,9 @@ export default function DsaPage() {
             dailyRevisions,
             activeWeeklyPlan,
             weeklyPlanItems,
-            profile?.dsa_weekly_target ?? 12
+            profile?.dsa_weekly_target ?? 12,
+            revisions,
+            todayIso
           )
         : null,
     [
@@ -774,6 +819,8 @@ export default function DsaPage() {
       activeWeeklyPlan,
       weeklyPlanItems,
       profile,
+      revisions,
+      todayIso,
     ]
   );
 
@@ -1070,7 +1117,9 @@ export default function DsaPage() {
                 lastRevisedDate={todayLastRevisedDate}
                 busy={busyKey === "daily-rev-op"}
                 hasEligibleProblems={hasEligibleRevisionProblems}
+                upcomingCandidates={upcomingRevisionCandidates}
                 onAssignToday={handleAssignTodayRevision}
+                onSwap={handleSwapTodayRevision}
                 onComplete={handleCompleteDailyRevision}
                 onSkip={handleSkipDailyRevision}
                 onReschedule={handleRescheduleDailyRevision}
@@ -1502,7 +1551,9 @@ export default function DsaPage() {
                 lastRevisedDate={todayLastRevisedDate}
                 busy={busyKey === "daily-rev-op"}
                 hasEligibleProblems={hasEligibleRevisionProblems}
+                upcomingCandidates={upcomingRevisionCandidates}
                 onAssignToday={handleAssignTodayRevision}
+                onSwap={handleSwapTodayRevision}
                 onComplete={handleCompleteDailyRevision}
                 onSkip={handleSkipDailyRevision}
                 onReschedule={handleRescheduleDailyRevision}

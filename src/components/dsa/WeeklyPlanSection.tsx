@@ -4,6 +4,8 @@ import { useState } from "react";
 import {
   CheckCircle2,
   Circle,
+  ExternalLink,
+  Flame,
   Loader2,
   RefreshCw,
   Sparkles,
@@ -20,6 +22,7 @@ import {
 import { getWeekDates } from "@/lib/utils/calendar";
 import { cn } from "@/lib/utils/cn";
 import { formatShortDate, formatShortDayLabel } from "@/lib/utils/habits";
+import { DAILY_POTD_TOPIC } from "@/lib/utils/weeklyPlan";
 import type {
   DsaProblemRow,
   DsaWeeklyPlanItemRow,
@@ -66,21 +69,22 @@ export function WeeklyPlanSection({
   const problemMap = new Map(problems.map((p) => [p.id, p]));
   const weekDates = getWeekDates(weekStartIso);
   const completedCount = items.filter((i) => i.completed).length;
-  const pct = items.length > 0 ? Math.round((completedCount / items.length) * 100) : 0;
+  const pct =
+    items.length > 0 ? Math.round((completedCount / items.length) * 100) : 0;
 
   return (
-    <div className="space-y-6">
-      <Card tone="lavender" className="p-5">
+    <div className="min-w-0 space-y-6">
+      <Card tone="lavender" className="min-w-0 overflow-hidden p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <CardTitle>
               Weekly Study Plan · {formatShortDate(weekStartIso)} –{" "}
               {formatShortDate(weekDates[6])}
             </CardTitle>
             <CardDescription>
               {activePlan
-                ? `Version ${activePlan.generation_version} · Target: ${activePlan.daily_target}/day (${activePlan.weekly_target}/week) · ${completedCount}/${items.length} completed`
-                : `Uses your real tracker & weak topics (${dailyTarget}/day · ${weeklyTarget}/week target).`}
+                ? `Version ${activePlan.generation_version} · Includes Daily POTD + distinct revisions · ${completedCount}/${items.length} done`
+                : `Includes a daily LeetCode POTD, a different revision question each day, and weak-topic practice (${dailyTarget}/day · ${weeklyTarget}/week target).`}
             </CardDescription>
           </div>
 
@@ -133,7 +137,8 @@ export function WeeklyPlanSection({
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose/30 bg-white/70 px-4 py-3 text-xs">
             <p className="text-ink">
               Regenerating will safely <strong>archive</strong> your current
-              plan (preserving its history) and create a fresh version. Continue?
+              plan (preserving its history) and create a fresh version with
+              daily POTD and distinct revisions. Continue?
             </p>
             <div className="flex gap-2">
               <Button
@@ -161,7 +166,7 @@ export function WeeklyPlanSection({
       {!activePlan ? (
         <EmptyState
           title="No weekly study plan generated yet"
-          description="Generate a realistic 7-day plan based on your overdue revisions, pending tracked problems, and weakest topics — zero fake URLs ever invented."
+          description="Generate a realistic 7-day plan with daily LeetCode POTD, a different revision question each day, pending tracked problems, and your weakest topics."
           action={
             <Button size="sm" disabled={busy} onClick={() => onGeneratePlan(false)}>
               <Sparkles className="h-4 w-4" />
@@ -170,18 +175,22 @@ export function WeeklyPlanSection({
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-4">
           {weekDates.map((dateIso) => {
             const dayItems = items.filter((i) => i.planned_date === dateIso);
             const dayDone = dayItems.filter((i) => i.completed).length;
 
             return (
-              <Card key={dateIso} tone="surface" className="p-4 space-y-3">
-                <div className="flex items-center justify-between border-b border-white/70 pb-2">
-                  <h4 className="font-display text-lg font-semibold text-ink">
+              <Card
+                key={dateIso}
+                tone="surface"
+                className="min-w-0 overflow-hidden p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-white/70 pb-2">
+                  <h4 className="truncate font-display text-lg font-semibold text-ink">
                     {formatShortDayLabel(dateIso)} · {formatShortDate(dateIso)}
                   </h4>
-                  <Badge tone="neutral">
+                  <Badge tone="neutral" className="shrink-0">
                     {dayDone}/{dayItems.length}
                   </Badge>
                 </div>
@@ -194,17 +203,25 @@ export function WeeklyPlanSection({
                       const problem = item.problem_id
                         ? problemMap.get(item.problem_id)
                         : null;
+                      const isPotd =
+                        item.recommended_topic === DAILY_POTD_TOPIC ||
+                        Boolean(item.title_override?.toLowerCase().includes("potd"));
                       const label =
                         problem?.title ??
                         item.title_override ??
                         `${item.recommended_topic} practice`;
-                      const badge = KIND_BADGE[item.task_kind];
+                      const badge = isPotd
+                        ? { label: "POTD", tone: "rose" as const }
+                        : KIND_BADGE[item.task_kind];
 
                       return (
                         <div
                           key={item.id}
                           className={cn(
-                            "rounded-2xl border border-white/75 bg-white/50 p-2.5 space-y-1.5 transition-all",
+                            "rounded-2xl border p-2.5 space-y-1.5 transition-all",
+                            isPotd
+                              ? "border-rose/35 bg-blush/35 dark:bg-rose/10"
+                              : "border-white/75 bg-white/50",
                             item.completed && "opacity-60"
                           )}
                         >
@@ -217,6 +234,8 @@ export function WeeklyPlanSection({
                             >
                               {item.completed ? (
                                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-sage" />
+                              ) : isPotd ? (
+                                <Flame className="mt-0.5 h-4 w-4 shrink-0 text-rose-deep" />
                               ) : (
                                 <Circle className="mt-0.5 h-4 w-4 shrink-0 text-rose/60" />
                               )}
@@ -234,7 +253,7 @@ export function WeeklyPlanSection({
                               aria-label="Remove planned item"
                               disabled={busy}
                               onClick={() => onDeleteItem(item.id)}
-                              className="text-ink-subtle hover:text-rose-deep cursor-pointer"
+                              className="shrink-0 text-ink-subtle hover:text-rose-deep cursor-pointer"
                             >
                               <Trash2 className="h-3 w-3" />
                             </button>
@@ -242,9 +261,33 @@ export function WeeklyPlanSection({
 
                           <div className="flex flex-wrap items-center gap-1 pl-6">
                             <Badge tone={badge.tone}>{badge.label}</Badge>
-                            <Badge tone="neutral" className="capitalize">
-                              {item.target_difficulty}
-                            </Badge>
+                            {!isPotd && (
+                              <Badge tone="neutral" className="capitalize">
+                                {item.target_difficulty}
+                              </Badge>
+                            )}
+                            {isPotd && (
+                              <a
+                                href="https://leetcode.com/problemset/"
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-0.5 text-[10px] font-medium text-rose-deep hover:underline"
+                              >
+                                <span>Open</span>
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            )}
+                            {problem?.problem_url && !isPotd && (
+                              <a
+                                href={problem.problem_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-0.5 text-[10px] font-medium text-rose-deep hover:underline"
+                              >
+                                <span>LeetCode</span>
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            )}
                           </div>
                           {item.notes && (
                             <p className="pl-6 text-[10px] text-ink-subtle">

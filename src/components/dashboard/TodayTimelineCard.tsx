@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, Circle, Clock, Loader2, Plus } from "lucide-react";
 import { Badge, Button, Card, CardTitle, Input } from "@/components/ui";
 import { cn } from "@/lib/utils/cn";
+import { isDailyTask, isTaskCompletedForDate } from "@/lib/utils/recurrence";
 import type { CalendarEventRow, CourseRow, TaskRow, TimetableSlotRow } from "@/types";
 
 interface TimelineBlock {
@@ -128,8 +129,9 @@ export function TodayTimelineCard({
     const unscheduled: TaskRow[] = [];
 
     for (const t of tasks) {
-      const isDaily = Boolean(t.notes?.includes("[daily]"));
-      if (!isDaily && t.due_date && t.due_date !== todayIso && t.status === "completed") {
+      const isDaily = isDailyTask(t.notes);
+      const completedToday = isTaskCompletedForDate(t, todayIso);
+      if (!isDaily && t.due_date && t.due_date !== todayIso && completedToday) {
         continue;
       }
       if (t.due_time && (isDaily || !t.due_date || t.due_date === todayIso)) {
@@ -140,10 +142,10 @@ export function TodayTimelineCard({
           startMinutes: parseTimeToMinutes(t.due_time),
           durationMinutes: 45,
           kind: "task",
-          completed: t.status === "completed",
+          completed: completedToday,
           taskRef: t,
         });
-      } else if (isDaily || t.status !== "completed" || t.due_date === todayIso) {
+      } else if (isDaily || !completedToday || t.due_date === todayIso) {
         unscheduled.push(t);
       }
     }
@@ -358,7 +360,7 @@ export function TodayTimelineCard({
             Anytime:
           </span>
           {unscheduledTasks.map((task) => {
-            const done = task.status === "completed";
+            const done = isTaskCompletedForDate(task, todayIso);
             return (
               <button
                 key={task.id}
